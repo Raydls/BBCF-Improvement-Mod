@@ -14,6 +14,15 @@
 #include <Game/Jonb/JonbReader.h>
 #include <CBR/CbrUtils.h>
 
+struct BotProfile {
+	std::string palette;
+	int style = 0;
+	int guard = 0;
+	int drive = 50;
+};
+BotProfile readBotProfile(const std::string& botPath);
+void writeBotProfile(const std::string& botPath, const BotProfile& profile);
+
 class CbrInterface
 {
 public:
@@ -132,6 +141,9 @@ public:
 	std::mutex fileMutex;
 	std::vector<std::string> fileMessages;
 	std::vector<std::string> takeFileMessages();
+	// A bot file was edited outside a slot: apply it again where it's in use
+	void profileChanged(const std::string& path);
+	bool mergeBestHalves(const std::string& first, const std::string& second, const std::string& newName);
 	void useBotFile(int slot, const std::string& path);
 	void saveProfile(int slot);
 	void applyProfiles();

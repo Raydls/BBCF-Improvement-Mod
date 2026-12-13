@@ -11,6 +11,8 @@
 #include "CBR/json.hpp"
 #include <Overlay/imgui_utils.h>
 #include "IWindow.h"
+#include <map>
+#include <set>
 
 using json = nlohmann::json;
 
@@ -23,6 +25,59 @@ char opponent_character[128] = "";
 char replay_count_min[128] = "";
 
 
+
+namespace {
+	std::set<std::string> mergePicks;
+	char mergeName[64] = "";
+
+	// Palette, style and sliders for a bot file, loaded or not
+	void ShowFileProfile(const std::string& path) {
+		static std::map<std::string, int> characterIds;
+		if (ImGui::Button("Profile")) {
+			if (characterIds.count(path) == 0) {
+				auto data = g_interfaces.cbrInterface.LoadCbrDataNoThread(path);
+				auto* replays = data.getReplayFiles();
+				characterIds[path] = data.getPlayerName() == "-1" || replays->empty() ? -1 : (*replays)[0].getCharIds()[0];
+			}
+			ImGui::OpenPopup("file_profile");
+		}
+		if (!ImGui::BeginPopup("file_profile")) { return; }
+
+		auto profile = readBotProfile(path);
+		bool changed = false;
+		ImGui::PushItemWidth(130);
+
+		int character = characterIds[path];
+		if (g_interfaces.pPaletteManager && character >= 0 && !isCharacterIndexOutOfBound(character)) {
+			auto& palettes = g_interfaces.pPaletteManager->GetCustomPalettesVector()[character];
+			if (ImGui::TreeNode("palettes", "Palette: %s", profile.palette.empty() ? "(unchanged)" : profile.palette.c_str())) {
+				ImGui::BeginChild("palette_list", ImVec2(220, 120), true);
+				for (int i = 0; i < static_cast<int>(palettes.size()); ++i) {
+					ImGui::PushID(i);
+					if (ImGui::Selectable(palettes[i].palInfo.palName, profile.palette == palettes[i].palInfo.palName,
+						ImGuiSelectableFlags_DontClosePopups)) {
+						profile.palette = palettes[i].palInfo.palName;
+						changed = true;
+					}
+					ImGui::PopID();
+				}
+				ImGui::EndChild();
+				ImGui::TreePop();
+			}
+		}
+		changed |= ImGui::Combo("Style", &profile.style, Personality::comboItems);
+		changed |= ImGui::SliderInt("Guard %", &profile.guard, 0, 100);
+		changed |= ImGui::SliderInt("Proactive %", &profile.drive, 0, 100);
+		ImGui::PopItemWidth();
+		ImGui::TextDisabled("Saved automatically");
+
+		if (changed) {
+			writeBotProfile(path, profile);
+			g_interfaces.cbrInterface.profileChanged(path);
+		}
+		ImGui::EndPopup();
+	}
+}
 
 void CbrServerWindow::Draw()
 {
@@ -291,6 +346,9 @@ void CbrServerWindow::DrawImGuiSection()
 					if (ImGui::Button((std::string("Delete ").c_str()))) {
 						std::string path = localJsonData[it].at("path");
 						auto b = remove(path.c_str()) != -1;
+						remove((path + ".bak").c_str());
+						remove((path + ".profile").c_str());
+						mergePicks.erase(path);
 						auto filenameMeta = metaDataFilepathRename(path);
 						remove(filenameMeta.c_str());
 						if (b) {
@@ -298,6 +356,15 @@ void CbrServerWindow::DrawImGuiSection()
 						}
 
 					}; 
+					ImGui::SameLine();
+					std::string botPath = localJsonData[it].at("path");
+					ShowFileProfile(botPath);
+					ImGui::SameLine();
+					bool picked = mergePicks.count(botPath) != 0;
+					if (ImGui::Checkbox("Merge", &picked)) {
+						if (!picked) { mergePicks.erase(botPath); }
+						else if (mergePicks.size() < 2) { mergePicks.insert(botPath); }
+					}
 					if (g_interfaces.cbrInterface.windowLoadNr >= 0) {
 						
 						if (ImGui::Button(("Load"))) {
@@ -335,6 +402,28 @@ void CbrServerWindow::DrawImGuiSection()
 			}
 			ImGui::Columns(1);
 			ImGui::Separator();
+
+			if (mergePicks.size() == 2) {
+				ImGui::Text("Merge the best half of each:");
+				ImGui::PushItemWidth(150);
+				ImGui::InputText("New bot name", mergeName, IM_ARRAYSIZE(mergeName));
+				ImGui::PopItemWidth();
+				for (char* c = mergeName; *c; ++c) {
+					if (strchr("\\/:*?\"<>|", *c)) { *c = '_'; }
+				}
+				if (mergeName[0] != '\0' && ImGui::Button("Merge into new bot")) {
+					auto first = *mergePicks.begin();
+					auto second = *mergePicks.rbegin();
+					if (g_interfaces.cbrInterface.mergeBestHalves(first, second, mergeName)) {
+						mergePicks.clear();
+						mergeName[0] = '\0';
+						g_interfaces.cbrInterface.windowReload = true;
+					}
+				}
+			}
+			else {
+				ImGui::TextDisabled("Tick Merge on two bots of the same character to combine them.");
+			}
 		}
 
 	}

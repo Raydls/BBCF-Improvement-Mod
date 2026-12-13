@@ -3,10 +3,13 @@
 ## v1.300
 ### Added
 - Proactive %: per bot, makes it walk back and wait less.
+- Merge two bots of the same character, keeping the best half of each one's replays.
+- Edit a bot's palette, style and sliders from the bot files window.
 
 ### Fixed
 - Bots finish dashes and other commands instead of breaking off halfway.
 - Bots follow through on recorded combos once a hit lands.
+- Auto Replay on P1 not working properly in the first match after launch.
 
 ## v1.200
 

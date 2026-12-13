@@ -17,6 +17,7 @@
 #include <Core/interfaces.h>
 #include <Game/gamestates.h>
 #include "StrictFilter.h"
+#include <algorithm>
 
 
 #define DebugPrint false
@@ -808,6 +809,7 @@ void CbrInterface::LoadnDeleteCbrData(std::vector<std::string>& filename, bool r
 bool MergeCbrComplete = false;
 void CbrInterface::MergeCbrDataExec(std::string filename, int playerNr) {
 	auto insert = LoadCbrDataNoThread(filename);
+	if (insert.getPlayerName() == "-1") { return; }
 	mergeCbrData(insert, playerNr);
 	MergeCbrComplete = true;
 	return;
@@ -816,18 +818,11 @@ void CbrInterface::MergeCbrDataExec(std::string filename, int playerNr) {
 
 boost::thread MergeCbrDataThread;
 void CbrInterface::MergeCbrDataThreaded(std::string filename, bool run, int playerNr) {
-
-	if (run && threadActive == false) {
-		threadActive = true;
-		MergeCbrComplete = false;
-		MergeCbrDataThread = boost::thread(&CbrInterface::MergeCbrDataExec, this, filename, playerNr);
+	if (run) {
+		EndCbrActivities(playerNr);
+		MergeCbrDataExec(filename, playerNr);
+		getCbrData(playerNr)->resetCbr();
 	}
-	if (MergeCbrComplete == true && threadActive == true && MergeCbrDataThread.joinable()) {
-		threadActive = false;
-		MergeCbrDataThread.join();
-		MergeCbrComplete = false;
-	}
-	return;
 }
 
 bool LoadAndUploadComplete = false;
@@ -2022,13 +2017,106 @@ std::vector<std::string> CbrInterface::takeFileMessages() {
 
 void CbrInterface::saveProfile(int slot) {
 	if (botFile[slot].empty()) { return; }
+	BotProfile profile;
+	profile.palette = botPalette[slot];
+	profile.style = personality[slot];
+	profile.guard = guard[slot];
+	profile.drive = drive[slot];
+	writeBotProfile(botFile[slot], profile);
+}
+
+BotProfile readBotProfile(const std::string& botPath) {
+	BotProfile profile;
+	std::ifstream in(botPath + ".profile");
+	std::string line;
+	while (std::getline(in, line)) {
+		auto tab = line.find('\t');
+		if (tab == std::string::npos) { continue; }
+		auto key = line.substr(0, tab);
+		auto value = line.substr(tab + 1);
+		if (key == "palette") { profile.palette = value; }
+		else if (key == "style") { profile.style = std::atoi(value.c_str()); }
+		else if (key == "guard") { profile.guard = std::atoi(value.c_str()); }
+		else if (key == "drive") { profile.drive = std::atoi(value.c_str()); }
+	}
+	return profile;
+}
+
+void writeBotProfile(const std::string& botPath, const BotProfile& profile) {
 	boost::system::error_code ec;
 	boost::filesystem::create_directory("CBRsave", ec);
-	std::ofstream out(botFile[slot] + ".profile");
-	out << "palette\t" << botPalette[slot] << "\n";
-	out << "style\t" << personality[slot] << "\n";
-	out << "guard\t" << guard[slot] << "\n";
-	out << "drive\t" << drive[slot] << "\n";
+	std::ofstream out(botPath + ".profile");
+	out << "palette\t" << profile.palette << "\n";
+	out << "style\t" << profile.style << "\n";
+	out << "guard\t" << profile.guard << "\n";
+	out << "drive\t" << profile.drive << "\n";
+}
+
+void CbrInterface::profileChanged(const std::string& path) {
+	for (int slot = 0; slot < 2; ++slot) {
+		if (botFile[slot] == path) { profilePending[slot] = true; }
+	}
+}
+
+namespace {
+	// Hits landed minus hits taken, per minute
+	float replayScore(CbrReplayFile& replay) {
+		auto* cases = replay.getCaseBase();
+		int score = 0, frames = 0;
+		for (size_t k = 0; k < cases->size(); ++k) {
+			frames = (*cases)[k].getEndIndex();
+			if (k == 0) { continue; }
+			auto now = (*cases)[k].getMetadata()->getHit();
+			auto before = (*cases)[k - 1].getMetadata()->getHit();
+			if (now[1] && !before[1]) { ++score; }
+			if (now[0] && !before[0]) { --score; }
+		}
+		return score * 3600.0f / (frames + 600);
+	}
+}
+
+bool CbrInterface::mergeBestHalves(const std::string& first, const std::string& second, const std::string& newName) {
+	auto fail = [this](const std::string& why) {
+		std::lock_guard<std::mutex> lock(fileMutex);
+		fileMessages.push_back(why);
+		return false;
+	};
+	try {
+		auto a = LoadCbrDataNoThread(first);
+		auto b = LoadCbrDataNoThread(second);
+		if (a.getPlayerName() == "-1" || b.getPlayerName() == "-1") { return fail("Could not read one of those bots."); }
+		if (a.getCharName() != b.getCharName()) { return fail("Pick two bots of the same character."); }
+
+		std::string target = makeFilenameCbr(newName, a.getCharName());
+		if (boost::filesystem::exists(target)) { return fail("A bot with that name already exists."); }
+
+		CbrData merged;
+		merged.setPlayerName(newName);
+		merged.setCharName(a.getCharName());
+		for (auto* source : { &a, &b }) {
+			auto* replays = source->getReplayFiles();
+			std::vector<std::pair<float, size_t>> ranked;
+			for (size_t i = 0; i < replays->size(); ++i) {
+				ranked.push_back({ -replayScore((*replays)[i]), i });
+			}
+			std::sort(ranked.begin(), ranked.end());
+			// The better half, rounded up
+			for (size_t i = 0; i < (ranked.size() + 1) / 2; ++i) {
+				merged.AddReplay((*replays)[ranked[i].second]);
+			}
+		}
+		if (merged.getReplayCount() == 0) { return fail("Those bots have no replays to merge."); }
+
+		SaveCbrDataExperiment(merged);
+		if (!boost::filesystem::exists(target)) { return false; }
+		writeBotProfile(target, readBotProfile(first));
+		std::lock_guard<std::mutex> lock(fileMutex);
+		fileMessages.push_back("Merged bot saved.");
+		return true;
+	}
+	catch (const std::exception&) {
+		return fail("Merging failed. Your original bots weren't changed.");
+	}
 }
 
 void CbrInterface::applyProfiles() {
@@ -2040,6 +2128,7 @@ void CbrInterface::applyProfiles() {
 		}
 		return;
 	}
+	if (!g_gameVals.pMatchState || *g_gameVals.pMatchState != MatchState_Fight) { return; }
 	for (int slot = 0; slot < 2; ++slot) {
 		if (!profilePending[slot]) { continue; }
 		auto& player = slot == 0 ? g_interfaces.player1 : g_interfaces.player2;
@@ -2055,18 +2144,11 @@ void CbrInterface::applyProfiles() {
 			continue;
 		}
 
-		std::ifstream in(botFile[slot] + ".profile");
-		std::string line;
-		while (std::getline(in, line)) {
-			auto tab = line.find('\t');
-			if (tab == std::string::npos) { continue; }
-			auto key = line.substr(0, tab);
-			auto value = line.substr(tab + 1);
-			if (key == "palette") { botPalette[slot] = value; }
-			else if (key == "style") { personality[slot] = std::atoi(value.c_str()); }
-			else if (key == "guard") { guard[slot] = std::atoi(value.c_str()); }
-			else if (key == "drive") { drive[slot] = std::atoi(value.c_str()); }
-		}
+		auto profile = readBotProfile(botFile[slot]);
+		botPalette[slot] = profile.palette;
+		personality[slot] = profile.style;
+		guard[slot] = profile.guard;
+		drive[slot] = profile.drive;
 
 		if (g_interfaces.pPaletteManager) {
 			auto character = static_cast<CharIndex>(player.GetData()->charIndex);
@@ -2093,6 +2175,10 @@ std::vector<std::string> CbrInterface::updateAutoReplay() {
 	if (!isInMatch() || !(*g_gameVals.pGameMode == GameMode_Versus || *g_gameVals.pGameMode == GameMode_Training)) {
 		autoReplayApplied[0] = false;
 		autoReplayApplied[1] = false;
+		return messages;
+	}
+	// During loading and intros the players aren't fully set up yet
+	if (!g_gameVals.pMatchState || *g_gameVals.pMatchState != MatchState_Fight) {
 		return messages;
 	}
 	if (g_interfaces.player1.IsCharDataNullPtr() || g_interfaces.player2.IsCharDataNullPtr()) {
