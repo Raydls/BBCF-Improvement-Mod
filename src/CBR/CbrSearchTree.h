@@ -11,6 +11,7 @@
 #include <unordered_map>
 #include <map>
 #include "cbrData.h"
+#include "Personality.h"
 #include <fstream>
 #include <boost/filesystem/fstream.hpp>
 #include <boost/thread.hpp>
@@ -123,6 +124,7 @@ public:
         int activeReplay = 0;
         int activeCase = 0;
         bool instantLearnSameReplay = false;
+        int style = 0;
     };
     void searchSimilarNode(int& comparisonNr, Metadata* curGamestate, std::vector<CbrReplayFile>& replayFilesIn, int y, int x, candidateNode& bestCandidate, std::vector<candidateNode>& unexploredCandidates, std::vector<float>& treeRadius, costWeights& costs, std::array<float, 200>& curCosts, bestCaseSelector& caseSelector, replaySystemData& rsd) {
         comparisonNr++;
@@ -151,6 +153,7 @@ public:
 
         //Extra checks which disqualify a case from beeing picked, not used for the algorithm but used to not choose a case as best.
         float dissExtra = comparisonFunctionQuick(curGamestate, caseGamestate, caseReplay, caseData, replayIndex, caseIndex, false, curCosts, rsd.framesActive, rsd.activeReplay, rsd.activeCase, rsd.instantLearnSameReplay);
+        dissExtra += Personality::penalty(rsd.style, curGamestate, caseReplay, caseIndex);
 
         if (((replayIndex != 0 || caseIndex != 0) || y == tree.size() - 1) && bestCandidate.similarity + maxRandomDiff >= dissimilarity + dissExtra) {
             bestCaseCultivator(dissimilarity + dissExtra, replayIndex, caseIndex, caseSelector, false);
@@ -211,6 +214,7 @@ public:
 
         //Extra checks which disqualify a case from beeing picked, not used for the algorithm but used to not choose a case as best.
         float dissExtra = comparisonFunctionQuick(curGamestate, caseGamestate, caseReplay, caseData, replayIndex, caseIndex, false, curCosts, rsd.framesActive, rsd.activeReplay, rsd.activeCase, rsd.instantLearnSameReplay);
+        dissExtra += Personality::penalty(rsd.style, curGamestate, caseReplay, caseIndex);
 
         if (((replayIndex != 0 || caseIndex != 0) || y == tree.size() - 1) && bestCandidate.similarity > dissimilarity + dissExtra) {
             bestCandidate.treePos.y = y;

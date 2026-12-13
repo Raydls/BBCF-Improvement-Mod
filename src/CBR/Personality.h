@@ -1,0 +1,77 @@
+#pragma once
+// Play styles. The bot can only do what is in its recorded data, so a style
+// works by making recorded moves that don't fit it less likely to be chosen.
+#include <cstdlib>
+#include "Metadata.h"
+#include "CbrReplayFile.h"
+
+namespace Personality {
+	enum Style { Normal = 0, Random, Auto, Aggressive, Careful, Counter, Zoning, Defense };
+	const char* const comboItems = "Normal\0Random\0Auto\0Aggressive\0Careful\0Counter\0Zoning\0Defense\0";
+	const int farDistance = 460000; // about half a screen
+
+	// Turns Random and Auto into the style to use right now
+	inline int resolve(int style, int rolled, Metadata* now) {
+		if (style == Random) { return rolled; }
+		if (style == Auto) {
+			int lead = now->healthMeter[0] - now->healthMeter[1];
+			if (lead < -2000) { return Aggressive; }
+			if (lead > 2000) { return Careful; }
+			return Normal;
+		}
+		return style;
+	}
+
+	// Extra cost for picking this case. Never negative.
+	inline float penalty(int style, Metadata* now, CbrReplayFile& replay, int caseIndex) {
+		if (style == Normal) { return 0; }
+		// Leave combos and getting hit to the recorded data
+		if (now->getHit()[0] || now->getHit()[1]) { return 0; }
+
+		CbrCase* c = replay.getCase(caseIndex);
+		Metadata* then = c->getMetadata();
+		int frames = 0, forward = 0, back = 0;
+		bool attack = then->getAttack()[0];
+		for (int i = c->getStartingIndex(); i <= c->getEndIndex(); ++i) {
+			int input = replay.getInput(i);
+			int direction = input % 16;
+			if (then->getFacing()) {
+				if (direction % 3 == 0) { direction -= 2; }
+				else if (direction % 3 == 1) { direction += 2; }
+			}
+			bool isForward = direction % 3 == 0;
+			bool isBack = direction % 3 == 1;
+			bool barrier = isBack && (input & 48) == 48;
+			if ((input & 240) != 0 && !barrier) { attack = true; }
+			if (isForward) { ++forward; }
+			if (isBack) { ++back; }
+			++frames;
+		}
+		if (frames == 0) { return 0; }
+		float fwd = static_cast<float>(forward) / frames;
+		float bwd = static_cast<float>(back) / frames;
+		bool isFar = std::abs(then->getPosX()[0] - then->getPosX()[1]) > farDistance;
+		bool threatened = now->getAttack()[1];
+
+		float cost = 0;
+		switch (style) {
+		case Aggressive: cost = (attack ? 0 : 0.6f) + 0.4f * bwd; break;
+		case Careful: cost = (attack && !isFar ? 0.5f : 0) + 0.4f * fwd; break;
+		case Counter:
+			if (threatened) { cost = attack ? 0 : 0.6f; }
+			else { cost = (attack ? 0.5f : 0) + 0.3f * fwd; }
+			break;
+		case Zoning:
+			cost = 0.5f * fwd;
+			if (attack && !isFar) { cost += 0.4f; }
+			if (!attack && isFar) { cost += 0.2f; }
+			break;
+		case Defense:
+			cost = (attack ? 0.6f : 0) + 0.3f * fwd;
+			if (threatened) { cost += 0.3f * (1 - bwd); }
+			break;
+		}
+		if (cost > 1) { cost = 1; }
+		return cost * 0.35f;
+	}
+}

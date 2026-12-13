@@ -118,6 +118,10 @@ public:
 	bool autoReplayApplied[2] = { false, false };
 	std::map<std::string, std::string> rememberedBots; // slot + character -> file
 	bool autoReplayLoaded = false;
+	int personality[2] = { 0, 0 };
+	void applyPersonality();
+	// Bots saved by auto record, waiting to be remembered
+	std::vector<std::pair<int, std::pair<std::string, std::string>>> pendingBots;
 	void loadAutoReplay();
 	void saveAutoReplay();
 	void rememberBot(int slot, const std::string& character, const std::string& path);

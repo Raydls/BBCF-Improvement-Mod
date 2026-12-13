@@ -332,6 +332,8 @@ void WindowManager::CbrUIManagement() {
 		g_notificationBar->AddNotification("%s", message.c_str());
 	}
 
+	g_interfaces.cbrInterface.applyPersonality();
+
 	int stateVal = stateChange(*g_gameVals.pGameState);
 	if (g_interfaces.cbrInterface.autoRecordFinished == true ) {
 		if (g_interfaces.cbrInterface.autoRecordConfirmation == false && stateVal == 16) {

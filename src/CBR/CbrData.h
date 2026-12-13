@@ -8,6 +8,7 @@
 #include <utility>  // std::forward
 #include "ComparisonFunction.h"
 #include "CbrSearchTree.h"
+#include "Personality.h"
 
 class CbrData {
 private:
@@ -36,6 +37,13 @@ private:
 public:
     int debugCounter = 0;
     int framesActive = 0;
+    // Play style, not saved in the bot file
+    int style = 0;
+    int rolledStyle = 0;
+    // Per bot, so two bots can't share each other's state
+    bool transitionWaiting = false;
+    size_t transitionState = 0;
+    int lastInput = 5;
     costWeights costs;
     std::array<float, 200> curCosts;
     std::string debugText = "";

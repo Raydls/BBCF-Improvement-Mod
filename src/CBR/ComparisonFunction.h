@@ -1864,7 +1864,7 @@ inline void bestCaseCultivator(float bufComparison, int replayIndex, int caseInd
 }
 
 inline bestCaseContainer bestCaseSelectorFunc(bestCaseSelector& caseSelector) {
-    int combinedPropability = caseSelector.combinedValue;
+    float combinedPropability = caseSelector.combinedValue;
     float multi = static_cast<float>(100) / combinedPropability;
     float probSave = 0;
     float rand = RandomFloatC(0, 100);

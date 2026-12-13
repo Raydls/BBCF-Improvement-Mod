@@ -109,9 +109,7 @@ int CbrData::CBRcomputeNextAction(Metadata* curGamestate) {
     int bestFrame = -1;
     int bestCompBufferCase = -2;
     int bestCompBufferReplay = -2;
-    static bool transitionWaiting = false;
-    static auto transitionState = curGamestate->getCurrentActionHash()[0];
-    static int lastInput = 5;
+    int activeStyle = Personality::resolve(style, rolledStyle, curGamestate);
 
     std::vector<debugCaseIndex> dci;
 
@@ -157,6 +155,7 @@ int CbrData::CBRcomputeNextAction(Metadata* curGamestate) {
         rsd.activeReplay = activeReplay;
         rsd.framesActive = framesActive;
         rsd.instantLearnSameReplay = !activeInstantLearn;
+        rsd.style = activeStyle;
         Searchtree.findCaseInTree(curGamestate, replayFiles, costs, curCosts, caseSelector, rsd);
         
         //
@@ -176,6 +175,7 @@ int CbrData::CBRcomputeNextAction(Metadata* curGamestate) {
             if (bufComparison <= bestComparison + maxRandomDiff) {
                 //only doing helperComp if this even has a chance to be the best because it is costly
                 bufComparison += comparisonFunctionSlow(curGamestate, caseGamestate, instantLearnReplay, instantLearnReplay.getCase(j), 0, j, false, curCosts);
+                bufComparison += Personality::penalty(activeStyle, curGamestate, instantLearnReplay, j);
                 bestCaseCultivator(bufComparison, 0, j, caseSelector, true);
 
             }
@@ -211,6 +211,7 @@ int CbrData::CBRcomputeNextAction(Metadata* curGamestate) {
             bufComparison = comparisonFunctionQuick(curGamestate, nextReplayFile->getCase(activeCase + 1)->getMetadata(), *nextReplayFile, nextReplayFile->getCase(activeCase + 1), activeReplay, activeCase + 1, true, curCosts, framesActive, activeReplay, activeCase, nextInstantLearnSameReplay);
             bufComparison += comparisonFunction(curGamestate, nextReplayFile->getCase(activeCase + 1)->getMetadata(), *nextReplayFile, nextReplayFile->getCase(activeCase + 1), activeReplay, activeCase+1, true, curCosts, framesActive,  activeReplay, activeCase);
             bufComparison += comparisonFunctionSlow(curGamestate, nextReplayFile->getCase(activeCase + 1)->getMetadata(), *nextReplayFile, nextReplayFile->getCase(activeCase + 1), activeReplay, activeCase + 1, true, curCosts);
+            bufComparison += Personality::penalty(activeStyle, curGamestate, *nextReplayFile, activeCase + 1);
             if (bestReplay == -1 && bestCase == -1) {
                 if (bufComparison < bestComparison) {
                     bufComparison2 = 9999999;
@@ -282,6 +283,10 @@ void CbrData::resetCbr() {
     activeCase = -1;
     activeFrame = -1;
     invertCurCase = false;
+    transitionWaiting = false;
+    lastInput = 5;
+    // Random picks a new style each time the bot resets
+    rolledStyle = Personality::Aggressive + std::rand() % 5;
 }
 
 bool CbrData::switchCaseCheck(Metadata* curGamestate, CbrReplayFile& replay) {

@@ -525,6 +525,14 @@ void MainWindow::DrawCBRAiSection() const
 		ImGui::Text("FramesRecorded: %d",g_interfaces.cbrInterface.getAnnotatedReplay(1)->getInputSize());
 		ImGui::Text("Input: %d", g_interfaces.cbrInterface.input);
 		g_interfaces.cbrInterface.loadAutoReplay();
+		ImGui::PushItemWidth(110);
+		if (ImGui::Combo("Style##style0", &g_interfaces.cbrInterface.personality[0], Personality::comboItems)) {
+			g_interfaces.cbrInterface.saveAutoReplay();
+		}
+		ImGui::PopItemWidth();
+		if (ImGui::IsItemHovered()) {
+			ImGui::SetTooltip("Offline only. Favors moves in the bot's data that fit this style.\nIt can't add moves the bot never recorded.");
+		}
 		if (ImGui::Checkbox("Auto Replay##auto0", &g_interfaces.cbrInterface.autoReplay[0])) {
 			g_interfaces.cbrInterface.saveAutoReplay();
 			g_interfaces.cbrInterface.autoReplayApplied[0] = false;
@@ -638,6 +646,14 @@ void MainWindow::DrawCBRAiSection() const
 		ImGui::Text("FramesRecorded: %d", g_interfaces.cbrInterface.getAnnotatedReplay(0)->getInputSize());
 		ImGui::Text("Input: %d", g_interfaces.cbrInterface.inputP2);
 		g_interfaces.cbrInterface.loadAutoReplay();
+		ImGui::PushItemWidth(110);
+		if (ImGui::Combo("Style##style1", &g_interfaces.cbrInterface.personality[1], Personality::comboItems)) {
+			g_interfaces.cbrInterface.saveAutoReplay();
+		}
+		ImGui::PopItemWidth();
+		if (ImGui::IsItemHovered()) {
+			ImGui::SetTooltip("Offline only. Favors moves in the bot's data that fit this style.\nIt can't add moves the bot never recorded.");
+		}
 		if (ImGui::Checkbox("Auto Replay##auto1", &g_interfaces.cbrInterface.autoReplay[1])) {
 			g_interfaces.cbrInterface.saveAutoReplay();
 			g_interfaces.cbrInterface.autoReplayApplied[1] = false;

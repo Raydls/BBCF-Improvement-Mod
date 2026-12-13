@@ -1202,6 +1202,13 @@ bool CbrInterface::threadCheckSaving() {
 		processingStoredRecordingsThread.join();
 		//threadActive = false;
 		ret = true;
+		// Let auto replay use newly learned bots, without replacing ones you chose
+		loadAutoReplay();
+		for (const auto& bot : pendingBots) {
+			rememberedBots.insert({ std::to_string(bot.first) + bot.second.first, bot.second.second });
+		}
+		pendingBots.clear();
+		saveAutoReplay();
 	}
 	return ret;
 }
@@ -1323,6 +1330,7 @@ void CbrInterface::saveReplayDataInMenu() {
 			autoRecordSaveCompletedChar[0] = charName;
 			if (ranOnce) { 
 				SaveCbrDataExperiment(cbrData);
+				if (cbrData.getReplayCount() > 0) { pendingBots.push_back({ 0, { cbrData.getCharName(), makeFilenameCbr(cbrData.getPlayerName(), cbrData.getCharName()) } }); }
 				if (autoUploadOwnData && cbrData.getPlayerName() == playerID){ CbrHTTPPostNoThreat(convertCBRtoJson(cbrData, playerID)); }
 				cbrData = CbrData();
 			}
@@ -1349,6 +1357,7 @@ void CbrInterface::saveReplayDataInMenu() {
 	}
 	if(ranOnce){ 
 		SaveCbrDataExperiment(cbrData);
+		if (cbrData.getReplayCount() > 0) { pendingBots.push_back({ 0, { cbrData.getCharName(), makeFilenameCbr(cbrData.getPlayerName(), cbrData.getCharName()) } }); }
 		if (autoUploadOwnData && cbrData.getPlayerName() == playerID) { CbrHTTPPostNoThreat(convertCBRtoJson(cbrData, playerID)); }
 	}
 	ranOnce = false;
@@ -1363,6 +1372,7 @@ void CbrInterface::saveReplayDataInMenu() {
 			autoRecordSaveCompletedChar[1] = charName;
 			if (ranOnce) { 
 				SaveCbrDataExperiment(cbrData);
+				if (cbrData.getReplayCount() > 0) { pendingBots.push_back({ 1, { cbrData.getCharName(), makeFilenameCbr(cbrData.getPlayerName(), cbrData.getCharName()) } }); }
 				if (autoUploadOwnData && cbrData.getPlayerName() == playerID) { CbrHTTPPostNoThreat(convertCBRtoJson(cbrData, playerID)); }
 				cbrData = CbrData();
 			}
@@ -1388,6 +1398,7 @@ void CbrInterface::saveReplayDataInMenu() {
 	}
 	if (ranOnce) { 
 		SaveCbrDataExperiment(cbrData);
+		if (cbrData.getReplayCount() > 0) { pendingBots.push_back({ 1, { cbrData.getCharName(), makeFilenameCbr(cbrData.getPlayerName(), cbrData.getCharName()) } }); }
 		if (autoUploadOwnData && cbrData.getPlayerName() == playerID) { CbrHTTPPostNoThreat(convertCBRtoJson(cbrData, playerID)); }
 	}
 	ranOnce = false;
@@ -2019,6 +2030,8 @@ void CbrInterface::loadAutoReplay() {
 		auto value = line.substr(tab + 1);
 		if (key == "auto1") { autoReplay[0] = value == "1"; }
 		else if (key == "auto2") { autoReplay[1] = value == "1"; }
+		else if (key == "style1") { personality[0] = std::atoi(value.c_str()); }
+		else if (key == "style2") { personality[1] = std::atoi(value.c_str()); }
 		else { rememberedBots[key] = value; }
 	}
 }
@@ -2029,6 +2042,8 @@ void CbrInterface::saveAutoReplay() {
 	std::ofstream out("CBRsave\\AutoReplay.txt");
 	out << "auto1\t" << (autoReplay[0] ? "1" : "0") << "\n";
 	out << "auto2\t" << (autoReplay[1] ? "1" : "0") << "\n";
+	out << "style1\t" << personality[0] << "\n";
+	out << "style2\t" << personality[1] << "\n";
 	for (const auto& bot : rememberedBots) {
 		out << bot.first << "\t" << bot.second << "\n";
 	}
@@ -2038,6 +2053,15 @@ void CbrInterface::rememberBot(int slot, const std::string& character, const std
 	loadAutoReplay();
 	rememberedBots[std::to_string(slot) + character] = path;
 	saveAutoReplay();
+}
+
+void CbrInterface::applyPersonality() {
+	loadAutoReplay();
+	// Styles are for offline play only
+	bool offline = isInMatch() && (*g_gameVals.pGameMode == GameMode_Versus || *g_gameVals.pGameMode == GameMode_Training);
+	for (int slot = 0; slot < 2; ++slot) {
+		getCbrData(slot)->style = offline ? personality[slot] : 0;
+	}
 }
 
 std::vector<std::string> CbrInterface::updateAutoReplay() {
