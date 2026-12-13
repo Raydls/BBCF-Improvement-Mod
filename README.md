@@ -70,6 +70,8 @@ Pick a **Style** for each side (Training and Versus). A style makes moves that d
 
 Open **Bot profile** under a side and pick a custom **Palette** and **Guard %**; the **Style** list is next to it. Changes save automatically for that bot, so two bots of the same character keep their own settings.
 
+**Proactive %** (50 by default) makes the bot walk back and wait less, in the Normal and Aggressive styles.
+
 **Guard %** is how often the bot blocks a close attack. It guards high against air attacks and low otherwise, so ground overheads and throws still work on it. Projectiles rely on its recorded data.
 
 ## Better data

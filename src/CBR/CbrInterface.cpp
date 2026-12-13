@@ -2002,6 +2002,7 @@ void CbrInterface::applyPersonality() {
 	for (int slot = 0; slot < 2; ++slot) {
 		getCbrData(slot)->style = offline ? personality[slot] : 0;
 		getCbrData(slot)->guard = offline ? guard[slot] : 0;
+		getCbrData(slot)->drive = offline ? drive[slot] : 0;
 	}
 }
 
@@ -2027,6 +2028,7 @@ void CbrInterface::saveProfile(int slot) {
 	out << "palette\t" << botPalette[slot] << "\n";
 	out << "style\t" << personality[slot] << "\n";
 	out << "guard\t" << guard[slot] << "\n";
+	out << "drive\t" << drive[slot] << "\n";
 }
 
 void CbrInterface::applyProfiles() {
@@ -2045,6 +2047,7 @@ void CbrInterface::applyProfiles() {
 		profilePending[slot] = false;
 		botPalette[slot] = "";
 		guard[slot] = 0;
+		drive[slot] = 50;
 		personality[slot] = 0;
 		// Another character was picked for this side
 		if (botCharacter[slot] != player.GetData()->char_abbr) {
@@ -2062,6 +2065,7 @@ void CbrInterface::applyProfiles() {
 			if (key == "palette") { botPalette[slot] = value; }
 			else if (key == "style") { personality[slot] = std::atoi(value.c_str()); }
 			else if (key == "guard") { guard[slot] = std::atoi(value.c_str()); }
+			else if (key == "drive") { drive[slot] = std::atoi(value.c_str()); }
 		}
 
 		if (g_interfaces.pPaletteManager) {

@@ -134,6 +134,18 @@ void CbrData::setCharName(std::string s) {
 int CbrData::CBRcomputeNextAction(Metadata* curGamestate) {
     int chosen = chooseInput(curGamestate);
 
+    // Retreating too long earns a negative penalty, so step forward instead
+    bool retreating = (chosen < 16) && chosen % 3 == (curGamestate->getFacing() ? 0 : 1);
+    if (retreating && !curGamestate->getAttack()[1] && curGamestate->getNeutral()[0]) {
+        ++backFrames;
+    }
+    else if (backFrames > 0) {
+        backFrames -= 2;
+    }
+    if (drive > 0 && backFrames > 60 && retreating) {
+        return curGamestate->getFacing() ? 4 : 6;
+    }
+
     if (!curGamestate->getAttack()[1]) {
         threatFrames = 0;
         return chosen;
@@ -195,7 +207,30 @@ int CbrData::chooseInput(Metadata* curGamestate) {
     }
 
     //if we are searching for a case for the first time or the case is done playing or the player is hit/lands a hit search for a new case
-    if (switchCaseCheck(curGamestate, *replay)){
+    bool needCase = switchCaseCheck(curGamestate, *replay);
+    if (needCase && activeReplay != -1 && activeCase != -1 && !activeInstantLearn
+        && activeCase + 1 < replay->getCaseBaseLength()
+        && !curGamestate->getHit()[0] && !curGamestate->getBlockThisFrame()[0]) {
+        CbrCase* current = replay->getCase(activeCase);
+        CbrCase* next = replay->getCase(activeCase + 1);
+        bool contiguous = next->getStartingIndex() <= current->getEndIndex() + 2;
+        // Halfway through a command such as a dash
+        bool command = next->getInputBufferSequence();
+        // The hit confirmed, and the recording goes on to combo it
+        bool combo = curGamestate->getHit()[1] && next->getMetadata()->getHit()[1];
+        if (contiguous && (command || combo)) {
+            needCase = false;
+            // Move on when this part is done; until then keep playing it
+            if (activeFrame + 3 >= current->getEndIndex()) {
+                current->caseCooldownFrameStart = framesActive;
+                ++activeCase;
+                activeFrame = next->getStartingIndex();
+                invertCurCase = next->getMetadata()->getFacing() != curGamestate->getFacing();
+            }
+        }
+    }
+
+    if (needCase) {
         caseSelector.bcc.clear();
         caseSelector.bestCompValue = 9999999;
         caseSelector.combinedValue = 0;
@@ -208,6 +243,7 @@ int CbrData::chooseInput(Metadata* curGamestate) {
         rsd.framesActive = framesActive;
         rsd.instantLearnSameReplay = !activeInstantLearn;
         rsd.style = activeStyle;
+        rsd.drive = drive;
         Searchtree.findCaseInTree(curGamestate, replayFiles, costs, curCosts, caseSelector, rsd);
         
         //
@@ -227,7 +263,7 @@ int CbrData::chooseInput(Metadata* curGamestate) {
             if (bufComparison <= bestComparison + maxRandomDiff) {
                 //only doing helperComp if this even has a chance to be the best because it is costly
                 bufComparison += comparisonFunctionSlow(curGamestate, caseGamestate, instantLearnReplay, instantLearnReplay.getCase(j), 0, j, false, curCosts);
-                bufComparison += Personality::penalty(activeStyle, curGamestate, instantLearnReplay, j);
+                bufComparison += Personality::penalty(activeStyle, drive, curGamestate, instantLearnReplay, j);
                 bestCaseCultivator(bufComparison, 0, j, caseSelector, true);
 
             }
@@ -263,7 +299,7 @@ int CbrData::chooseInput(Metadata* curGamestate) {
             bufComparison = comparisonFunctionQuick(curGamestate, nextReplayFile->getCase(activeCase + 1)->getMetadata(), *nextReplayFile, nextReplayFile->getCase(activeCase + 1), activeReplay, activeCase + 1, true, curCosts, framesActive, activeReplay, activeCase, nextInstantLearnSameReplay);
             bufComparison += comparisonFunction(curGamestate, nextReplayFile->getCase(activeCase + 1)->getMetadata(), *nextReplayFile, nextReplayFile->getCase(activeCase + 1), activeReplay, activeCase+1, true, curCosts, framesActive,  activeReplay, activeCase);
             bufComparison += comparisonFunctionSlow(curGamestate, nextReplayFile->getCase(activeCase + 1)->getMetadata(), *nextReplayFile, nextReplayFile->getCase(activeCase + 1), activeReplay, activeCase + 1, true, curCosts);
-            bufComparison += Personality::penalty(activeStyle, curGamestate, *nextReplayFile, activeCase + 1);
+            bufComparison += Personality::penalty(activeStyle, drive, curGamestate, *nextReplayFile, activeCase + 1);
             if (bestReplay == -1 && bestCase == -1) {
                 if (bufComparison < bestComparison) {
                     bufComparison2 = 9999999;

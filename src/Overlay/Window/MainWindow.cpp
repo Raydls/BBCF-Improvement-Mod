@@ -70,6 +70,12 @@ namespace {
 			if (ImGui::IsItemHovered()) {
 				ImGui::SetTooltip("Chance to block a close incoming attack. Ground overheads can still get through.");
 			}
+			if (ImGui::SliderInt("Proactive %", &cbr.drive[slot], 0, 100)) {
+				cbr.saveProfile(slot);
+			}
+			if (ImGui::IsItemHovered()) {
+				ImGui::SetTooltip("Higher means less walking back and waiting. Applies to the Normal and Aggressive styles.");
+			}
 			ImGui::PopItemWidth();
 			if (cbr.botFile[slot].empty()) {
 				ImGui::TextDisabled("Load or save a bot first");

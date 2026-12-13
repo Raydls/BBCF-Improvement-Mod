@@ -47,6 +47,9 @@ public:
     // Guard assist: chance in percent to block an incoming attack
     int guard = 0;
     int threatFrames = 0;
+    // How much the bot avoids passive play, 0 to 100
+    int drive = 0;
+    int backFrames = 0;
     bool guardRolled = false;
     costWeights costs;
     std::array<float, 200> curCosts;

@@ -125,6 +125,7 @@ public:
 	std::string botFile[2];
 	bool profilePending[2] = { false, false };
 	int guard[2] = { 0, 0 };
+	int drive[2] = { 50, 50 };
 	std::string botPalette[2];
 	std::string botCharacter[2];
 	bool paletteChanged[2] = { false, false };

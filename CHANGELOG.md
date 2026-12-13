@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.300
+### Added
+- Proactive %: per bot, makes it walk back and wait less.
+
+### Fixed
+- Bots finish dashes and other commands instead of breaking off halfway.
+- Bots follow through on recorded combos once a hit lands.
+
 ## v1.200
 
 ### Added

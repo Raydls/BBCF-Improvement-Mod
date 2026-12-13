@@ -2,6 +2,7 @@
 // Play styles. The bot can only do what is in its recorded data, so a style
 // works by making recorded moves that don't fit it less likely to be chosen.
 #include <cstdlib>
+#include <string>
 #include "Metadata.h"
 #include "CbrReplayFile.h"
 
@@ -22,8 +23,34 @@ namespace Personality {
 		return style;
 	}
 
+	// Extra cost for passive play: walking back, standing still, plain walking
+	inline float passiveCost(int drive, Metadata* now, CbrReplayFile& replay, int caseIndex) {
+		if (drive <= 0 || now->getHit()[0] || now->getHit()[1] || now->getAttack()[1]) { return 0; }
+		CbrCase* c = replay.getCase(caseIndex);
+		Metadata* then = c->getMetadata();
+		const std::string action = then->getCurrentAction()[0];
+		bool active = then->getAttack()[0] || then->getAir()[0]
+			|| action == "CmnActFDash" || action == "CmnActAirFDash";
+		int frames = 0, back = 0, idle = 0;
+		for (int i = c->getStartingIndex(); i <= c->getEndIndex(); ++i) {
+			int input = replay.getInput(i);
+			int direction = input % 16;
+			if (then->getFacing()) {
+				if (direction % 3 == 0) { direction -= 2; }
+				else if (direction % 3 == 1) { direction += 2; }
+			}
+			if ((input & 240) != 0 || direction >= 7) { active = true; }
+			if (direction % 3 == 1) { ++back; }
+			if (input == 5) { ++idle; }
+			++frames;
+		}
+		if (frames == 0) { return 0; }
+		float cost = 0.6f * back / frames + 0.2f * idle / frames + (active ? 0 : 0.2f);
+		return cost * 0.4f * drive / 100;
+	}
+
 	// Extra cost for picking this case. Never negative.
-	inline float penalty(int style, Metadata* now, CbrReplayFile& replay, int caseIndex) {
+	inline float styleCost(int style, Metadata* now, CbrReplayFile& replay, int caseIndex) {
 		if (style == Normal) { return 0; }
 		// Leave combos and getting hit to the recorded data
 		if (now->getHit()[0] || now->getHit()[1]) { return 0; }
@@ -73,5 +100,14 @@ namespace Personality {
 		}
 		if (cost > 1) { cost = 1; }
 		return cost * 0.35f;
+	}
+
+	inline float penalty(int style, int drive, Metadata* now, CbrReplayFile& replay, int caseIndex) {
+		float cost = styleCost(style, now, replay, caseIndex);
+		// The patient styles are meant to hang back
+		if (style == Normal || style == Aggressive) {
+			cost += passiveCost(drive, now, replay, caseIndex);
+		}
+		return cost;
 	}
 }
