@@ -1,6 +1,6 @@
-# BBCF Improvement Mod: AI edition (offline fork)
+# BBCF AI Improvement Mod: Expanded
 
-A fork of [KDing0's AI edition](https://github.com/KDing0/BBCF-Improvement-Mod) of the BBCF Improvement Mod, focused on **offline play**, including on Android with Bannerlator. The AI learns by copying recorded play, and you can fight it or make bots fight each other.
+An expanded version of [KDing0's AI Improvement Mod](https://github.com/KDing0/BBCF-Improvement-Mod) for BlazBlue Centralfiction. The AI learns by copying recorded play, and you can fight it or make bots fight each other.
 
 See [CHANGELOG.md](CHANGELOG.md) for what's new.
 
@@ -10,8 +10,6 @@ See [CHANGELOG.md](CHANGELOG.md) for what's new.
 2. Back up any `dinput8.dll`, `settings.ini` and `palettes.ini` already in your game folder.
 3. Copy the files next to `BBCF.exe`. Keep your old `settings.ini` if you changed it.
 4. Start the game and press **F1**.
-
-**Bannerlator / Winlator:** if the menu doesn't appear, set the `dinput8` DLL override to `native, builtin`. Map the F-keys below to on-screen or controller buttons.
 
 ## Hotkeys
 
@@ -33,7 +31,7 @@ You can change keys (F1 to F9) in `settings.ini`.
 1. Start **Training** and press **F1**, then open **CBR AI**.
 2. Under Player 1, press **Record**, play for a few minutes, then press **Record** again.
 3. Check that **Replays** went up.
-4. Type a name in **Player Name** and press **Save**. Files go in the `CBRsave` folder.
+4. Type a name in **Player Name** and press **Save**.
 
 The bot only knows what you showed it. Record different situations: approaching, defending, waking up and punishing.
 
@@ -41,9 +39,9 @@ The bot only knows what you showed it. Record different situations: approaching,
 
 In the menu outside a match:
 
-- **Auto Record Myself** and **Auto Record Opponents** learn from the matches you play. Very short recordings (under 600 frames, about 10 seconds) are skipped.
+- **Auto Record Myself** and **Auto Record Opponents** learn from the matches you play.
 - **Auto Saving In Lobby** saves what was recorded when you leave the match.
-- **Auto Upload Own Data** sends your data to the community server. It is on by default, so **untick it if you want to stay offline**.
+- **Auto Upload Own Data** sends your data to the community server. It is on by default, so **untick it if you don't want to share your data**.
 
 ## Fight a bot, or make bots fight
 
@@ -53,11 +51,9 @@ In the menu outside a match:
 
 **Auto Replay** does this for you each match, using the last bot you loaded or saved for that character. It replaces unsaved AI data on that side, so save first. For two different bots of the same character, load one on each side.
 
-For a tournament, you run the bracket yourself: load a bot on each side, play the match and note the winner.
+## Play styles
 
-## Play styles (offline only)
-
-Pick a **Style** for each side. A style makes moves that don't fit it less likely. It can't invent moves the bot never recorded.
+Pick a **Style** for each side (Training and Versus). A style makes moves that don't fit it less likely. It can't invent moves the bot never recorded.
 
 | Style | What it favors |
 |---|---|
@@ -81,19 +77,15 @@ Open **Reversal Actions**, record one or more actions, then turn on **Reversal A
 - **Styles feel the same:** the bot needs more varied data.
 - **Game won't start:** put your backed-up `dinput8.dll` back and open an issue.
 
-## Building
-
-Push to your fork and run **Build mod** under **Actions**. To publish a release, push a tag starting with `v`; the workflow creates a draft release for you to check and publish.
-
 ## Credits
 
-- **KDing0**: AI edition and the case-based AI this fork builds on
+- **KDing0**: AI edition and the case-based AI this expanded version builds on
 - **KoviDomi**: the original BBCF Improvement Mod
 - **libreofficecalc (Microsoft Excel)**, **Neptune**, **Rouzel**, **Dormin**, **NeoStrayCat**, **PC_volt** and the BlazBlue PC community
 - **Atom0s** for the DirectX 9 hooking article and **Durante** for the dsfix source
 - **Dear ImGui**, **Boost**, **cpp-httplib** and **OpenSSL**
-- **Raydls**: this fork, its direction and testing
-- Code and documentation for this fork were written with help from **Claude** (Anthropic)
+- **Raydls**: this expanded version, its direction and testing
+- Code and documentation for this expansion were written with help from **Claude** (Anthropic)
 
 Licensed under GPL-3.0. See [LICENSE](LICENSE).
 
