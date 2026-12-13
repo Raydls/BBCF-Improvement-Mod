@@ -1,0 +1,20 @@
+name: Build mod
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - name: Install Boost (32-bit, static)
+        run: |
+          vcpkg install boost-algorithm boost-serialization boost-filesystem boost-iostreams boost-thread boost-beast boost-ublas --triplet x86-windows-static
+          vcpkg integrate install
+      - name: Build
+        run: msbuild BBCF_IM.sln /p:Configuration=Release /p:Platform=Win32 /p:VcpkgTriplet=x86-windows-static
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BBCF_IM
+          path: |
+            bin/Release/dinput8.dll
+            bin/Release/*.ini

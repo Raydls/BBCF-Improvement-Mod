@@ -926,6 +926,7 @@ void MainWindow::DrawReversalSection() const
 				g_interfaces.cbrInterface.deleteReversalReplay(i);
 				g_interfaces.cbrInterface.reversalReplayNr--;
 			}
+			g_interfaces.cbrInterface.reversalBuffer.clear();
 		}ImGui::SameLine();
 		if (g_interfaces.cbrInterface.reversalReplayNr == 0) {
 			g_interfaces.cbrInterface.reversalActive = false;
@@ -948,6 +949,9 @@ void MainWindow::DrawReversalSection() const
 				g_interfaces.cbrInterface.reversalBuffer.erase(g_interfaces.cbrInterface.reversalBuffer.begin() + i);
 				g_interfaces.cbrInterface.deleteReversalReplay(i);
 				g_interfaces.cbrInterface.reversalReplayNr--;
+				// The list changed size, so stop drawing it until next frame
+				ImGui::PopID();
+				break;
 			}ImGui::SameLine();
 
 			if (ImGui::Button("Save"))
@@ -994,6 +998,31 @@ void MainWindow::DrawReversalSection() const
 	ImGui::Text("Save File Name:");
 	ImGui::PushID(178);
 	ImGui::InputText("", g_interfaces.cbrInterface.reversalName, IM_ARRAYSIZE(g_interfaces.cbrInterface.reversalName));
+	// Pick a saved file instead of typing its name
+	static std::vector<std::string> savedReversals;
+	if (ImGui::Button("Saved files..."))
+	{
+		savedReversals.clear();
+		boost::system::error_code ec;
+		boost::filesystem::directory_iterator it("CBRsave", ec), end;
+		for (; !ec && it != end; it.increment(ec))
+		{
+			if (it->path().extension() == ".rev")
+				savedReversals.push_back(it->path().stem().string());
+		}
+		ImGui::OpenPopup("saved_reversals");
+	}
+	if (ImGui::BeginPopup("saved_reversals"))
+	{
+		if (savedReversals.empty())
+			ImGui::TextDisabled("No saved reversals");
+		for (const auto& name : savedReversals)
+		{
+			if (ImGui::Selectable(name.c_str()))
+				strncpy_s(g_interfaces.cbrInterface.reversalName, name.c_str(), _TRUNCATE);
+		}
+		ImGui::EndPopup();
+	}
 	ImGui::SameLine();
 	if (ImGui::Button("Load Rev"))
 	{

@@ -24,6 +24,9 @@ int keyToggleRoomWindow;
 int keyToggleHud;
 int keyCBRsave;
 int keyCBRdiscard;
+int keyFreezeFrame;
+int keyStepFrame;
+int keyToggleReversal;
 
 WindowManager* WindowManager::m_instance = nullptr;
 
@@ -127,12 +130,12 @@ bool WindowManager::Initialize(void *hwnd, IDirect3DDevice9 *device)
 	keyToggleHud = Settings::getButtonValue(Settings::settingsIni.toggleHUDbutton);
 	m_pLogger->Log("[system] HUD toggling key set to '%s'\n", Settings::settingsIni.toggleHUDbutton.c_str());
 
-	keyToggleHud = 113;
-
-	keyToggleHud = 114;
-
 	keyCBRsave = Settings::getButtonValue(Settings::settingsIni.saveCBRbutton);
 	keyCBRdiscard = Settings::getButtonValue(Settings::settingsIni.discardCBRbutton);
+
+	keyFreezeFrame = Settings::getButtonValue(Settings::settingsIni.freezeFrameButton);
+	keyStepFrame = Settings::getButtonValue(Settings::settingsIni.stepFrameButton);
+	keyToggleReversal = Settings::getButtonValue(Settings::settingsIni.toggleReversalButton);
 
 	// Load custom palettes
 
@@ -280,6 +283,35 @@ void WindowManager::HandleButtons()
 	if (ImGui::IsKeyPressed(keyToggleHud) && g_gameVals.pIsHUDHidden)
 	{
 		*g_gameVals.pIsHUDHidden ^= 1;
+	}
+
+	// Offline practice hotkeys. Never active in online matches.
+	if (g_gameVals.pGameState && g_gameVals.pGameMode && isHitboxOverlayEnabledInCurrentState())
+	{
+		if (ImGui::IsKeyPressed(keyFreezeFrame, false))
+		{
+			g_gameVals.isFrameFrozen = !g_gameVals.isFrameFrozen;
+			g_notificationBar->AddNotification(g_gameVals.isFrameFrozen ? "Frame freeze ON" : "Frame freeze OFF");
+		}
+
+		// Key repeat is on, so holding the button advances continuously
+		if (ImGui::IsKeyPressed(keyStepFrame, true) && g_gameVals.isFrameFrozen && g_gameVals.pFrameCount)
+		{
+			g_gameVals.framesToReach = *g_gameVals.pFrameCount + 1;
+		}
+
+		if (ImGui::IsKeyPressed(keyToggleReversal, false) && *g_gameVals.pGameMode == GameMode_Training)
+		{
+			if (g_interfaces.cbrInterface.reversalReplayNr > 0)
+			{
+				g_interfaces.cbrInterface.reversalActive = !g_interfaces.cbrInterface.reversalActive;
+				g_notificationBar->AddNotification(g_interfaces.cbrInterface.reversalActive ? "Reversals ON" : "Reversals OFF");
+			}
+			else
+			{
+				g_notificationBar->AddNotification("No reversals recorded or loaded");
+			}
+		}
 	}
 
 }

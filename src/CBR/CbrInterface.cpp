@@ -475,6 +475,9 @@ void CbrInterface::SaveReversal(AnnotatedReplay& rev) {
 		boost::filesystem::create_directory(dir);
 	}
 	std::string s = reversalName;
+	if (s.empty()) {
+		s = "reversal";
+	}
 	auto filename = u8".\\CBRsave\\" + s + ".rev";
 	std::ofstream outfile(filename, std::ios_base::binary);
 	{
@@ -499,14 +502,19 @@ AnnotatedReplay CbrInterface::LoadReversal(std::string in) {
 		//std::string b = "";
 		//infile >> b;
 		
-		boost::iostreams::filtering_stream<boost::iostreams::input> f;
-		f.push(boost::iostreams::gzip_decompressor());
-		f.push(infile);
-		boost::archive::binary_iarchive archive(f);
-		AnnotatedReplay insert;
-		archive >> insert;
-		insert.debugFrameIndex = 0;
-		return insert;
+		// A damaged or incompatible file throws; report failure instead of crashing
+		try {
+			boost::iostreams::filtering_stream<boost::iostreams::input> f;
+			f.push(boost::iostreams::gzip_decompressor());
+			f.push(infile);
+			boost::archive::binary_iarchive archive(f);
+			AnnotatedReplay loaded;
+			archive >> loaded;
+			loaded.debugFrameIndex = 0;
+			return loaded;
+		}
+		catch (const std::exception&) {
+		}
 	}
 	return insert;
 }

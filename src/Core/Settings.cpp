@@ -114,6 +114,13 @@ bool Settings::loadSettingsFile()
 	if (settingsIni.discardCBRbutton.length() != 2 || settingsIni.discardCBRbutton[0] != 'F')
 		settingsIni.discardCBRbutton = "F9";
 
+	if (settingsIni.freezeFrameButton.length() != 2 || settingsIni.freezeFrameButton[0] != 'F')
+		settingsIni.freezeFrameButton = "F6";
+	if (settingsIni.stepFrameButton.length() != 2 || settingsIni.stepFrameButton[0] != 'F')
+		settingsIni.stepFrameButton = "F7";
+	if (settingsIni.toggleReversalButton.length() != 2 || settingsIni.toggleReversalButton[0] != 'F')
+		settingsIni.toggleReversalButton = "F4";
+
 	return true;
 }
 
