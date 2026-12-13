@@ -1,6 +1,7 @@
 #pragma once
 #include <deque>
 #include <map>
+#include <mutex>
 #include <CBR/AnnotatedReplay.h>
 #include <CBR/CbrData.h>
 #include <Windows.h>
@@ -125,6 +126,11 @@ public:
 	bool profilePending[2] = { false, false };
 	int guard[2] = { 0, 0 };
 	std::string botPalette[2];
+	std::string botCharacter[2];
+	bool paletteChanged[2] = { false, false };
+	std::mutex fileMutex;
+	std::vector<std::string> fileMessages;
+	std::vector<std::string> takeFileMessages();
 	void useBotFile(int slot, const std::string& path);
 	void saveProfile(int slot);
 	void applyProfiles();

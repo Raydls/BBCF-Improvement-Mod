@@ -80,6 +80,9 @@ public:
     void AddReplay(CbrReplayFile&);
     bestCaseSelector& CbrData::FindBestCaseInTree(Metadata* curCase);
     void deleteReplays(int start, int end);
+    // Throws away broken data and the stored search index, then indexes again
+    void repair();
+    void rebuildTree();
 
     void CbrData::deleteLastReplay();
 

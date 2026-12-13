@@ -83,10 +83,37 @@ void CbrData::deleteReplays(int start, int end) {
     if (end < 0) { return; }
     if (start >= replayFiles.size()) { return; }
     if (end >= replayFiles.size()) { end = replayFiles.size() - 1; }
-    for (int i = end; i >= start; i--) {
-        Searchtree.deleteReplay(i,replayFiles);
-    }
     replayFiles.erase(std::next(replayFiles.begin(), std::max(start,0)), std::next(replayFiles.begin(), std::min(end+1, (int)replayFiles.size())));
+    // Indexing again keeps the index and the replays in step
+    rebuildTree();
+}
+
+void CbrData::rebuildTree() {
+    Searchtree = CbrSearchTree();
+    generateTreeFromOldReplay();
+}
+
+void CbrData::repair() {
+    std::vector<CbrReplayFile> good;
+    for (auto& replay : replayFiles) {
+        auto* cases = replay.getCaseBase();
+        std::vector<CbrCase> kept;
+        for (auto& c : *cases) {
+            if (c.getMetadata() != nullptr && c.getStartingIndex() >= 0
+                && c.getEndIndex() >= c.getStartingIndex() && c.getEndIndex() < replay.getInputSize()) {
+                kept.push_back(c);
+            }
+        }
+        cases->swap(kept);
+        // An empty replay crashes the AI when it looks for its first move
+        if (!cases->empty()) { good.push_back(replay); }
+    }
+    replayFiles.swap(good);
+    activeReplay = -1;
+    activeCase = -1;
+    if (!Searchtree.matches(replayFiles)) {
+        rebuildTree();
+    }
 }
 CbrReplayFile* CbrData::getLastReplay() {
     return  &replayFiles[replayFiles.size() - 1];

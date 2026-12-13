@@ -74,6 +74,29 @@ public:
         }
     }
     CbrSearchTree() { deletedCases = { {} }; };
+
+    // True when every entry points at an existing case and every case is listed once
+    bool matches(std::vector<CbrReplayFile>& replays) {
+        std::vector<std::vector<bool>> seen;
+        size_t total = 0;
+        for (auto& replay : replays) {
+            seen.emplace_back(replay.getCaseBaseLength(), false);
+            total += replay.getCaseBaseLength();
+        }
+        size_t found = 0;
+        for (auto& level : tree) {
+            for (auto& node : level) {
+                int r = node.cbrReplayIndex;
+                int c = node.cbrIndex;
+                if (r < 0 || r >= static_cast<int>(seen.size()) || c < 0 || c >= static_cast<int>(seen[r].size())) { return false; }
+                if (!seen[r][c]) { seen[r][c] = true; ++found; }
+                for (auto& child : node.childNodes) {
+                    if (child.y < 0 || child.y >= static_cast<int>(tree.size()) || child.x < 0 || child.x >= static_cast<int>(tree[child.y].size())) { return false; }
+                }
+            }
+        }
+        return found == total;
+    }
     float insertionCompFunc(Metadata* curGamestate, Metadata* caseGamestate, CbrReplayFile& caseReplay, CbrCase* caseData, int replayIndex, int caseIndex, bool nextCaseCheck, costWeights& costs, std::array<float, 200>& curCosts, std::vector<CbrReplayFile>& replayFiles) {
 
         setCurGamestateCosts(curGamestate, costs, curCosts);

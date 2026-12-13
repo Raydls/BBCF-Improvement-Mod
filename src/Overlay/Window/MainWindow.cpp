@@ -57,12 +57,16 @@ namespace {
 					if (ImGui::Selectable(palettes[i].palInfo.palName)) {
 						cbr.botPalette[slot] = palettes[i].palInfo.palName;
 						g_interfaces.pPaletteManager->SwitchPalette(character, player.GetPalHandle(), i);
+						cbr.paletteChanged[slot] = true;
+						cbr.saveProfile(slot);
 					}
 					ImGui::PopID();
 				}
 				ImGui::EndPopup();
 			}
-			ImGui::SliderInt("Guard %", &cbr.guard[slot], 0, 100);
+			if (ImGui::SliderInt("Guard %", &cbr.guard[slot], 0, 100)) {
+				cbr.saveProfile(slot);
+			}
 			if (ImGui::IsItemHovered()) {
 				ImGui::SetTooltip("Chance to block a close incoming attack. Ground overheads can still get through.");
 			}
@@ -70,8 +74,8 @@ namespace {
 			if (cbr.botFile[slot].empty()) {
 				ImGui::TextDisabled("Load or save a bot first");
 			}
-			else if (ImGui::Button("Save profile")) {
-				cbr.saveProfile(slot);
+			else {
+				ImGui::TextDisabled("Saved automatically for this bot");
 			}
 			ImGui::TreePop();
 		}
@@ -641,7 +645,7 @@ void MainWindow::DrawCBRAiSection() const
 		g_interfaces.cbrInterface.loadAutoReplay();
 		ImGui::PushItemWidth(110);
 		if (ImGui::Combo("Style##style0", &g_interfaces.cbrInterface.personality[0], Personality::comboItems)) {
-			g_interfaces.cbrInterface.saveAutoReplay();
+			g_interfaces.cbrInterface.saveProfile(0);
 		}
 		ImGui::PopItemWidth();
 		if (ImGui::IsItemHovered()) {
@@ -732,10 +736,15 @@ void MainWindow::DrawCBRAiSection() const
 		if (ImGui::Button("Save", buttonSize))
 		{
 			g_interfaces.cbrInterface.EndCbrActivities();
+			// Characters Windows doesn't allow in file names
+			for (char* c = g_interfaces.cbrInterface.playerName; *c; ++c) {
+				if (strchr("\\/:*?\"<>|", *c)) { *c = '_'; }
+			}
 			g_interfaces.cbrInterface.getCbrData(0)->setPlayerName(g_interfaces.cbrInterface.playerName);
 			g_interfaces.cbrInterface.getCbrData(0)->setCharName(g_interfaces.player1.GetData()->char_abbr);
 			g_interfaces.cbrInterface.SaveCbrDataThreaded(*g_interfaces.cbrInterface.getCbrData(0), true);
 			g_interfaces.cbrInterface.botFile[0] = g_interfaces.cbrInterface.makeFilenameCbr(g_interfaces.cbrInterface.playerName, g_interfaces.player1.GetData()->char_abbr);
+			g_interfaces.cbrInterface.botCharacter[0] = g_interfaces.player1.GetData()->char_abbr;
 			g_interfaces.cbrInterface.saveProfile(0);
 			g_interfaces.cbrInterface.rememberBot(0, g_interfaces.player1.GetData()->char_abbr,
 				g_interfaces.cbrInterface.makeFilenameCbr(g_interfaces.cbrInterface.playerName, g_interfaces.player1.GetData()->char_abbr));
@@ -766,7 +775,7 @@ void MainWindow::DrawCBRAiSection() const
 		g_interfaces.cbrInterface.loadAutoReplay();
 		ImGui::PushItemWidth(110);
 		if (ImGui::Combo("Style##style1", &g_interfaces.cbrInterface.personality[1], Personality::comboItems)) {
-			g_interfaces.cbrInterface.saveAutoReplay();
+			g_interfaces.cbrInterface.saveProfile(1);
 		}
 		ImGui::PopItemWidth();
 		if (ImGui::IsItemHovered()) {
@@ -861,10 +870,15 @@ void MainWindow::DrawCBRAiSection() const
 		if (ImGui::Button("Save", buttonSize))
 		{
 			g_interfaces.cbrInterface.EndCbrActivities();
+			// Characters Windows doesn't allow in file names
+			for (char* c = g_interfaces.cbrInterface.playerName; *c; ++c) {
+				if (strchr("\\/:*?\"<>|", *c)) { *c = '_'; }
+			}
 			g_interfaces.cbrInterface.getCbrData(1)->setPlayerName(g_interfaces.cbrInterface.playerName);
 			g_interfaces.cbrInterface.getCbrData(1)->setCharName(g_interfaces.player2.GetData()->char_abbr);
 			g_interfaces.cbrInterface.SaveCbrDataThreaded(*g_interfaces.cbrInterface.getCbrData(1), true);
 			g_interfaces.cbrInterface.botFile[1] = g_interfaces.cbrInterface.makeFilenameCbr(g_interfaces.cbrInterface.playerName, g_interfaces.player2.GetData()->char_abbr);
+			g_interfaces.cbrInterface.botCharacter[1] = g_interfaces.player2.GetData()->char_abbr;
 			g_interfaces.cbrInterface.saveProfile(1);
 			g_interfaces.cbrInterface.rememberBot(1, g_interfaces.player2.GetData()->char_abbr,
 				g_interfaces.cbrInterface.makeFilenameCbr(g_interfaces.cbrInterface.playerName, g_interfaces.player2.GetData()->char_abbr));

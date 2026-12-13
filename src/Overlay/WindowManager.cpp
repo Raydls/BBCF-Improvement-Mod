@@ -332,6 +332,10 @@ void WindowManager::CbrUIManagement() {
 		g_notificationBar->AddNotification("%s", message.c_str());
 	}
 	g_interfaces.cbrInterface.applyProfiles();
+	for (const auto& message : g_interfaces.cbrInterface.takeFileMessages())
+	{
+		g_notificationBar->AddNotification("%s", message.c_str());
+	}
 
 	g_interfaces.cbrInterface.applyPersonality();
 

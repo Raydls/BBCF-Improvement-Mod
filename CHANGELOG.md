@@ -8,6 +8,11 @@
 - Strict Recording: new recordings skip long idling, close whiffed attacks and what led to getting hit, while keeping projectile and long range play.
 - Guard %: a chance for the bot to block a close incoming attack.
 
+### Fixed
+- Crashes when saving or loading bots: unsafe background loading, a text overflow with many opponents, and damaged files.
+- Saving now keeps a backup (.bak) of the previous file.
+- Bot files with empty or broken replays are repaired when loaded.
+
 ## v1.100
 
 ### Added

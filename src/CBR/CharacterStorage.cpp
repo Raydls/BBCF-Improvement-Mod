@@ -497,9 +497,15 @@ json LoadCbrMetadata(std::string PlayerName, std::string PlayerCharacter, std::s
     for (const auto& dirEntry : recursive_directory_iterator("CBRsave")) {
         auto& t = dirEntry;
         std::string s = dirEntry.path().string();
-        auto found = std::string::npos != s.find(".cbr");
+        auto found = dirEntry.path().extension() == ".cbr";
         if (found) {
-            auto j = readCbrMetadata(s);
+            json j;
+            try {
+                j = readCbrMetadata(s);
+            }
+            catch (const std::exception&) {
+                continue;
+            }
             if (j != NULL) {
                 if (PlayerName != "" && PlayerName != j.at("player_name")) { continue; }
                 if (PlayerCharacter != "" && PlayerCharacter != j.at("player_character")) { continue; }
@@ -595,9 +601,9 @@ json readCbrMetadata(std::string filename) {
             opponentChar = getOpponentCharNameString(insert);
 
             FileMetadata meta;
-            strcpy(meta.charName, charName.c_str());
-            strcpy(meta.playerName, playerName.c_str());
-            strcpy(meta.opponentChar, opponentChar.c_str());
+            strncpy_s(meta.charName, charName.c_str(), _TRUNCATE);
+            strncpy_s(meta.playerName, playerName.c_str(), _TRUNCATE);
+            strncpy_s(meta.opponentChar, opponentChar.c_str(), _TRUNCATE);
             meta.rCount = rCount;
             createCbrMetadata(meta, filenameMeta);
         }
@@ -616,9 +622,9 @@ json readCbrMetadata(std::string filename) {
                 archive >> rCount;
 
                 FileMetadata meta;
-                strcpy(meta.charName, charName.c_str());
-                strcpy(meta.playerName, playerName.c_str());
-                strcpy(meta.opponentChar, opponentChar.c_str());
+                strncpy_s(meta.charName, charName.c_str(), _TRUNCATE);
+                strncpy_s(meta.playerName, playerName.c_str(), _TRUNCATE);
+                strncpy_s(meta.opponentChar, opponentChar.c_str(), _TRUNCATE);
                 meta.rCount = rCount;
                 createCbrMetadata(meta, filenameMeta);
                 //archive >> insert;

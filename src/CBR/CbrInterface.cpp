@@ -290,96 +290,56 @@ void SaveDataWithMetadata(const std::string& filename, const std::string& metada
 
 
 void CbrInterface::SaveCbrDataExperiment(CbrData& cbr) {
+	// One save at a time: two writers used to share the same temporary file
+	std::lock_guard<std::mutex> lock(fileMutex);
+	try {
+		boost::filesystem::create_directory("CBRsave");
+		boost::filesystem::create_directory("CBRsave\\Metadata");
 
-	boost::filesystem::path dir("CBRsave");
-	if (!(boost::filesystem::exists(dir))) {
-		boost::filesystem::create_directory(dir);
-	}
+		std::string name = cbr.getCharName() + cbr.getPlayerName();
+		std::string target = "CBRsave\\" + name + ".cbr";
+		std::string temp = target + ".tmp";
+		std::string backup = target + ".bak";
 
-	boost::filesystem::path dir2("CBRsave\\Metadata");
-	if (!(boost::filesystem::exists(dir2))) {
-		boost::filesystem::create_directory(dir2);
-	}
+		{
+			std::ofstream outfile(temp, std::ios_base::binary);
+			{
+				boost::iostreams::filtering_stream<boost::iostreams::output> f;
+				f.push(boost::iostreams::gzip_compressor(boost::iostreams::gzip_params(boost::iostreams::gzip::best_compression)));
+				f.push(outfile);
+				boost::archive::binary_oarchive archive(f);
+				archive << cbr;
+			}
+			outfile.flush();
+			if (!outfile.good()) { throw std::runtime_error("write failed"); }
+		}
 
-	auto filenameReal = u8".\\CBRsave\\" + cbr.getCharName() + cbr.getPlayerName() + ".cbr";
-	auto filename = u8".\\CBRsave\\SaveBuffer.cbr";
-	auto filenameMeta = u8".\\CBRsave\\Metadata\\SaveBuffer.met";
+		// The old file is only moved aside once the new one is complete
+		if (boost::filesystem::exists(target)) {
+			boost::filesystem::rename(target, backup);
+		}
+		boost::filesystem::rename(temp, target);
 
-	// Serialize metadata to a string
-	std::ostringstream metadataStream;
-	{
 		FileMetadata meta;
 		auto opponentChar = getOpponentCharNameString(cbr);
-		std::string charName = cbr.getCharName();
-		std::string playerName = cbr.getPlayerName();
-		int rCount = cbr.getReplayCount();
-		meta.rCount = rCount;
-		strcpy(meta.charName, charName.c_str());
-		strcpy(meta.playerName, playerName.c_str());
-		strcpy(meta.opponentChar, opponentChar.c_str());
-		meta.rCount = rCount;
+		strncpy_s(meta.charName, cbr.getCharName().c_str(), _TRUNCATE);
+		strncpy_s(meta.playerName, cbr.getPlayerName().c_str(), _TRUNCATE);
+		strncpy_s(meta.opponentChar, opponentChar.c_str(), _TRUNCATE);
+		meta.rCount = cbr.getReplayCount();
 
-		std::ofstream outfile(filenameMeta, std::ios_base::binary);
+		std::ofstream metafile("CBRsave\\Metadata\\" + name + ".met", std::ios_base::binary);
 		boost::iostreams::filtering_stream<boost::iostreams::output> f;
 		f.push(boost::iostreams::gzip_compressor(boost::iostreams::gzip_params(boost::iostreams::gzip::best_compression)));
-		f.push(outfile);
+		f.push(metafile);
 		boost::archive::binary_oarchive archive(f);
 		archive << meta;
 	}
-
-	{
-		std::ofstream outfile(filename, std::ios_base::binary);
-		boost::iostreams::filtering_stream<boost::iostreams::output> f;
-		f.push(boost::iostreams::gzip_compressor(boost::iostreams::gzip_params(boost::iostreams::gzip::best_compression)));
-		f.push(outfile);
-		boost::archive::binary_oarchive archive(f);
-		archive << cbr;
-
-
-	}
-	auto filenameReal2Meta = "\\CBRsave\\Metadata\\" + cbr.getCharName() + cbr.getPlayerName() + ".met";
-	auto filenameReal2 = "\\CBRsave\\" + cbr.getCharName() + cbr.getPlayerName() + ".cbr";
-	auto filename2 = "\\CBRsave\\SaveBuffer.cbr";
-	auto filename2Meta = "\\CBRsave\\Metadata\\SaveBuffer.met";
-	auto p = boost::filesystem::current_path() / filename2;
-	auto pReal = boost::filesystem::current_path() / filenameReal2;
-	auto pMeta = boost::filesystem::current_path() / filename2Meta;
-	auto pMetaReal = boost::filesystem::current_path() / filenameReal2Meta;
-
-	if (boost::filesystem::exists(pReal)) {
-		boost::filesystem::remove(pReal);
-
-	}
-	if (boost::filesystem::exists(pMetaReal)) {
-		boost::filesystem::remove(pMetaReal);
-	}
-	if (boost::filesystem::exists(p)) {
-		try
-		{
-			boost::filesystem::rename(p, pReal);
-
-		}
-		catch (const std::exception& e)
-		{
-			std::string s = "reversalName";
-		}
-
-	}
-	if (boost::filesystem::exists(pMeta)) {
-		try
-		{
-			boost::filesystem::rename(pMeta, pMetaReal);
-
-		}
-		catch (const std::exception& e)
-		{
-			std::string s = "reversalName";
-		}
-
+	catch (const std::exception&) {
+		fileMessages.push_back("Could not save the bot. Your previous file was kept.");
 	}
 	SaveDataComplete = true;
-
 }
+
 /*
 void CbrInterface::SaveCbrDataExperiment(CbrData& cbr) {
 
@@ -400,9 +360,9 @@ void CbrInterface::SaveCbrDataExperiment(CbrData& cbr) {
 		std::string playerName = cbr.getPlayerName();
 		int rCount = cbr.getReplayCount();
 		meta.rCount = rCount;
-		strcpy(meta.charName, charName.c_str());
-		strcpy(meta.playerName, playerName.c_str());
-		strcpy(meta.opponentChar, opponentChar.c_str());
+		strncpy_s(meta.charName, charName.c_str(), _TRUNCATE);
+		strncpy_s(meta.playerName, playerName.c_str(), _TRUNCATE);
+		strncpy_s(meta.opponentChar, opponentChar.c_str(), _TRUNCATE);
 		meta.rCount = rCount;
 
 		boost::archive::text_oarchive metaArchive(metadataStream);
@@ -457,17 +417,9 @@ void CbrInterface::SaveCbrDataExperiment(CbrData& cbr) {
 
 boost::thread SaveDataThread;
 void CbrInterface::SaveCbrDataThreaded(CbrData& cbr, bool run) {
-	if (run && threadActive == false) {
-		threadActive = true;
-		SaveDataComplete = false;
-		SaveDataThread = boost::thread(&CbrInterface::SaveCbrDataExperiment, this, cbr);
+	if (run) {
+		SaveCbrDataExperiment(cbr);
 	}
-	if (SaveDataComplete == true && threadActive == true && SaveDataThread.joinable()) {
-		threadActive = false;
-		SaveDataThread.join();
-		SaveDataComplete = false;
-	}
-	return;
 }
 
 void CbrInterface::SaveReversal(AnnotatedReplay& rev) {
@@ -648,11 +600,30 @@ void CbrInterface::Testbase64(std::string cbr) {
 }
 bool LoadCbrComplete = false;
 CbrData CbrInterface::LoadCbrDataExec(std::string filename, int playerNr) {
-	auto insert = LoadCbrDataNoThread(filename);
-	insert.generateTreeFromOldReplay();
+	CbrData insert;
+	insert.setPlayerName("-1");
+	try {
+		insert = LoadCbrDataNoThread(filename);
+		if (insert.getPlayerName() != "-1") {
+			insert.generateTreeFromOldReplay();
+		}
+	}
+	catch (const std::exception&) {
+		insert.setPlayerName("-1");
+	}
+	// Keep what's in the slot if the file can't be read
+	if (insert.getPlayerName() == "-1" || (playerNr != 0 && playerNr != 1)) {
+		std::lock_guard<std::mutex> lock(fileMutex);
+		fileMessages.push_back("Could not load that bot. The file is missing or damaged.");
+		return insert;
+	}
 	setCbrData(insert, playerNr);
-	//pLoadCbrData.set_value(true);
-	LoadCbrComplete = true;
+	getCbrData(playerNr)->resetCbr();
+	auto& player = playerNr == 0 ? g_interfaces.player1 : g_interfaces.player2;
+	if (!player.IsCharDataNullPtr()) {
+		rememberBot(playerNr, player.GetData()->char_abbr, filename);
+		useBotFile(playerNr, filename);
+	}
 	return insert;
 }
 
@@ -684,58 +655,45 @@ CbrData CbrInterface::LoadCbrDataNoThread(std::string playerName, std::string ch
 	return LoadCbrDataNoThread(filename);
 }
 
+namespace {
+	bool readBotFile(const std::string& filename, CbrData& result) {
+		// Current format first, then the older one with a header
+		for (int oldFormat = 0; oldFormat < 2; ++oldFormat) {
+			try {
+				std::ifstream infile(filename, std::ios_base::binary);
+				if (infile.fail()) { return false; }
+				boost::iostreams::filtering_stream<boost::iostreams::input> f;
+				f.push(boost::iostreams::gzip_decompressor());
+				f.push(infile);
+				boost::archive::binary_iarchive archive(f);
+				if (oldFormat) {
+					std::string charName, playerName, opponentChar;
+					int rCount = 0;
+					archive >> charName;
+					archive >> playerName;
+					archive >> opponentChar;
+					archive >> rCount;
+				}
+				CbrData data;
+				archive >> data;
+				data.repair();
+				result = data;
+				return true;
+			}
+			catch (const std::exception&) {
+			}
+		}
+		return false;
+	}
+}
+
 CbrData CbrInterface::LoadCbrDataNoThread(std::string filename) {
 	CbrData insert;
-	FileMetadata meta;
 	insert.setPlayerName("-1");
-	auto filenameMeta = filename.substr(0, filename.size() - 3) +"met";
-
-	std::ifstream infile(filename, std::ios_base::binary);
-	if (infile.fail()) {
-		std::cerr << "Error: Could not open the file.\n";
-		return insert;
+	// Fall back to the previous save if the file is damaged
+	if (!readBotFile(filename, insert)) {
+		readBotFile(filename + ".bak", insert);
 	}
-
-	// Read metadata
-	try
-	{
-
-		//std::ifstream infile2(filenameMeta, std::ios_base::binary);
-		//boost::iostreams::filtering_stream<boost::iostreams::input> f;
-		//f.push(boost::iostreams::gzip_decompressor());
-		//f.push(infile2);
-		//boost::archive::binary_iarchive archive(f);
-		//archive >> meta;
-
-		boost::iostreams::filtering_stream<boost::iostreams::input> f2;
-		f2.push(boost::iostreams::gzip_decompressor());
-		f2.push(infile);
-		boost::archive::binary_iarchive archive2(f2);
-		CbrData insert;
-		archive2 >> insert;
-		return insert;
-	}
-	catch (const std::exception&)
-	{
-		std::ifstream infile2(filename, std::ios_base::binary);
-		boost::iostreams::filtering_stream<boost::iostreams::input> f;
-		f.push(boost::iostreams::gzip_decompressor());
-		f.push(infile2);
-		boost::archive::binary_iarchive archive(f);
-		CbrData insert;
-		std::string charName = "";
-		std::string playerName = "";
-		std::string opponentChar = "";
-		int rCount = 0;
-		archive >> charName;
-		archive >> playerName;
-		archive >> opponentChar;
-		archive >> rCount;
-		archive >> insert;
-		return insert;
-	}
-	
-
 	return insert;
 }
 
@@ -824,28 +782,10 @@ void CbrInterface::LoadCbrData(std::string playerName, std::string characterName
 
 boost::thread LoadCbrDataThread;
 void CbrInterface::LoadCbrData(std::string filename, bool run, int playerNr) {
-	
-	if (run && (playerNr == 0 || playerNr == 1)) {
-		auto& player = playerNr == 0 ? g_interfaces.player1 : g_interfaces.player2;
-		if (!player.IsCharDataNullPtr()) {
-			rememberBot(playerNr, player.GetData()->char_abbr, filename);
-			useBotFile(playerNr, filename);
-		}
+	if (run) {
+		LoadCbrDataExec(filename, playerNr);
 	}
-	if (run && threadActive == false) {
-		threadActive = true;
-		LoadCbrComplete = false;
-		LoadCbrDataThread = boost::thread(&CbrInterface::LoadCbrDataExec, this, filename, playerNr);
-	}
-	if (LoadCbrComplete == true && threadActive == true && LoadCbrDataThread.joinable()) {
-		threadActive = false;
-		LoadCbrDataThread.join();
-		LoadCbrComplete = false;
-		
-	}
-	return;
 }
-
 
 boost::thread LoadNDeleteCbrDataThread;
 void CbrInterface::LoadnDeleteCbrData(std::vector<std::string>& filename, bool run, bool upload, int deleteAmount) {
@@ -2032,10 +1972,8 @@ void CbrInterface::loadAutoReplay() {
 		auto value = line.substr(tab + 1);
 		if (key == "auto1") { autoReplay[0] = value == "1"; }
 		else if (key == "auto2") { autoReplay[1] = value == "1"; }
-		else if (key == "style1") { personality[0] = std::atoi(value.c_str()); }
 		else if (key == "strict") { StrictFilter::enabled() = value == "1"; }
-		else if (key == "style2") { personality[1] = std::atoi(value.c_str()); }
-		else { rememberedBots[key] = value; }
+		else if (key != "style1" && key != "style2") { rememberedBots[key] = value; }
 	}
 }
 
@@ -2046,8 +1984,6 @@ void CbrInterface::saveAutoReplay() {
 	out << "auto1\t" << (autoReplay[0] ? "1" : "0") << "\n";
 	out << "auto2\t" << (autoReplay[1] ? "1" : "0") << "\n";
 	out << "strict\t" << (StrictFilter::enabled() ? "1" : "0") << "\n";
-	out << "style1\t" << personality[0] << "\n";
-	out << "style2\t" << personality[1] << "\n";
 	for (const auto& bot : rememberedBots) {
 		out << bot.first << "\t" << bot.second << "\n";
 	}
@@ -2071,7 +2007,16 @@ void CbrInterface::applyPersonality() {
 
 void CbrInterface::useBotFile(int slot, const std::string& path) {
 	botFile[slot] = path;
+	auto& player = slot == 0 ? g_interfaces.player1 : g_interfaces.player2;
+	botCharacter[slot] = player.IsCharDataNullPtr() ? "" : player.GetData()->char_abbr;
 	profilePending[slot] = true;
+}
+
+std::vector<std::string> CbrInterface::takeFileMessages() {
+	std::vector<std::string> messages;
+	std::lock_guard<std::mutex> lock(fileMutex);
+	messages.swap(fileMessages);
+	return messages;
 }
 
 void CbrInterface::saveProfile(int slot) {
@@ -2085,7 +2030,14 @@ void CbrInterface::saveProfile(int slot) {
 }
 
 void CbrInterface::applyProfiles() {
-	if (!isInMatch() || !(*g_gameVals.pGameMode == GameMode_Versus || *g_gameVals.pGameMode == GameMode_Training)) { return; }
+	if (!isInMatch() || !(*g_gameVals.pGameMode == GameMode_Versus || *g_gameVals.pGameMode == GameMode_Training)) {
+		// The game resets palettes between matches, so apply profiles again
+		for (int slot = 0; slot < 2; ++slot) {
+			if (!botFile[slot].empty()) { profilePending[slot] = true; }
+			paletteChanged[slot] = false;
+		}
+		return;
+	}
 	for (int slot = 0; slot < 2; ++slot) {
 		if (!profilePending[slot]) { continue; }
 		auto& player = slot == 0 ? g_interfaces.player1 : g_interfaces.player2;
@@ -2093,6 +2045,12 @@ void CbrInterface::applyProfiles() {
 		profilePending[slot] = false;
 		botPalette[slot] = "";
 		guard[slot] = 0;
+		personality[slot] = 0;
+		// Another character was picked for this side
+		if (botCharacter[slot] != player.GetData()->char_abbr) {
+			botFile[slot] = "";
+			continue;
+		}
 
 		std::ifstream in(botFile[slot] + ".profile");
 		std::string line;
@@ -2106,11 +2064,18 @@ void CbrInterface::applyProfiles() {
 			else if (key == "guard") { guard[slot] = std::atoi(value.c_str()); }
 		}
 
-		if (!botPalette[slot].empty() && g_interfaces.pPaletteManager) {
+		if (g_interfaces.pPaletteManager) {
 			auto character = static_cast<CharIndex>(player.GetData()->charIndex);
-			int index = g_interfaces.pPaletteManager->FindCustomPalIndex(character, botPalette[slot].c_str());
+			int index = botPalette[slot].empty() ? -1
+				: g_interfaces.pPaletteManager->FindCustomPalIndex(character, botPalette[slot].c_str());
 			if (index >= 0) {
 				g_interfaces.pPaletteManager->SwitchPalette(character, player.GetPalHandle(), index);
+				paletteChanged[slot] = true;
+			}
+			else if (paletteChanged[slot] || botPalette[slot] == "Default") {
+				// Don't leave the previous bot's colours on this one
+				g_interfaces.pPaletteManager->SwitchPalette(character, player.GetPalHandle(), 0);
+				paletteChanged[slot] = false;
 			}
 		}
 	}

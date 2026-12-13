@@ -55,6 +55,7 @@ public:
     std::vector<CbrCase>* getCaseBase();
     int getCaseBaseLength();
     int getInput(int);
+    int getInputSize() { return static_cast<int>(input.size()); }
 
     CbrGenerationError MakeCaseBase(AnnotatedReplay*, std::string, int, int, int);
     bool CbrReplayFile::CheckCaseEnd(int framesIdle, Metadata ar, std::string prevState, bool neutral, std::vector<CommandActions>& commands);
