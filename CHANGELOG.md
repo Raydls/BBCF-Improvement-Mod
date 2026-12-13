@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.200
+
+### Added
+- Bot profiles: a custom palette, default style and guard chance saved with each bot.
+- Manage replays: a list with hit counts, Select weak, and delete with confirmation.
+- Strict Recording: new recordings skip long idling, close whiffed attacks and what led to getting hit.
+- Guard %: a chance for the bot to block a close incoming attack.
+
 ## v1.100
 
 ### Added

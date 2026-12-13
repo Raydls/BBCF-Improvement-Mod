@@ -16,6 +16,7 @@
 #include <boost/algorithm/string.hpp>
 #include <Core/interfaces.h>
 #include <Game/gamestates.h>
+#include "StrictFilter.h"
 
 
 #define DebugPrint false
@@ -828,6 +829,7 @@ void CbrInterface::LoadCbrData(std::string filename, bool run, int playerNr) {
 		auto& player = playerNr == 0 ? g_interfaces.player1 : g_interfaces.player2;
 		if (!player.IsCharDataNullPtr()) {
 			rememberBot(playerNr, player.GetData()->char_abbr, filename);
+			useBotFile(playerNr, filename);
 		}
 	}
 	if (run && threadActive == false) {
@@ -2031,6 +2033,7 @@ void CbrInterface::loadAutoReplay() {
 		if (key == "auto1") { autoReplay[0] = value == "1"; }
 		else if (key == "auto2") { autoReplay[1] = value == "1"; }
 		else if (key == "style1") { personality[0] = std::atoi(value.c_str()); }
+		else if (key == "strict") { StrictFilter::enabled() = value == "1"; }
 		else if (key == "style2") { personality[1] = std::atoi(value.c_str()); }
 		else { rememberedBots[key] = value; }
 	}
@@ -2042,6 +2045,7 @@ void CbrInterface::saveAutoReplay() {
 	std::ofstream out("CBRsave\\AutoReplay.txt");
 	out << "auto1\t" << (autoReplay[0] ? "1" : "0") << "\n";
 	out << "auto2\t" << (autoReplay[1] ? "1" : "0") << "\n";
+	out << "strict\t" << (StrictFilter::enabled() ? "1" : "0") << "\n";
 	out << "style1\t" << personality[0] << "\n";
 	out << "style2\t" << personality[1] << "\n";
 	for (const auto& bot : rememberedBots) {
@@ -2061,6 +2065,54 @@ void CbrInterface::applyPersonality() {
 	bool offline = isInMatch() && (*g_gameVals.pGameMode == GameMode_Versus || *g_gameVals.pGameMode == GameMode_Training);
 	for (int slot = 0; slot < 2; ++slot) {
 		getCbrData(slot)->style = offline ? personality[slot] : 0;
+		getCbrData(slot)->guard = offline ? guard[slot] : 0;
+	}
+}
+
+void CbrInterface::useBotFile(int slot, const std::string& path) {
+	botFile[slot] = path;
+	profilePending[slot] = true;
+}
+
+void CbrInterface::saveProfile(int slot) {
+	if (botFile[slot].empty()) { return; }
+	boost::system::error_code ec;
+	boost::filesystem::create_directory("CBRsave", ec);
+	std::ofstream out(botFile[slot] + ".profile");
+	out << "palette\t" << botPalette[slot] << "\n";
+	out << "style\t" << personality[slot] << "\n";
+	out << "guard\t" << guard[slot] << "\n";
+}
+
+void CbrInterface::applyProfiles() {
+	if (!isInMatch() || !(*g_gameVals.pGameMode == GameMode_Versus || *g_gameVals.pGameMode == GameMode_Training)) { return; }
+	for (int slot = 0; slot < 2; ++slot) {
+		if (!profilePending[slot]) { continue; }
+		auto& player = slot == 0 ? g_interfaces.player1 : g_interfaces.player2;
+		if (player.IsCharDataNullPtr()) { continue; }
+		profilePending[slot] = false;
+		botPalette[slot] = "";
+		guard[slot] = 0;
+
+		std::ifstream in(botFile[slot] + ".profile");
+		std::string line;
+		while (std::getline(in, line)) {
+			auto tab = line.find('\t');
+			if (tab == std::string::npos) { continue; }
+			auto key = line.substr(0, tab);
+			auto value = line.substr(tab + 1);
+			if (key == "palette") { botPalette[slot] = value; }
+			else if (key == "style") { personality[slot] = std::atoi(value.c_str()); }
+			else if (key == "guard") { guard[slot] = std::atoi(value.c_str()); }
+		}
+
+		if (!botPalette[slot].empty() && g_interfaces.pPaletteManager) {
+			auto character = static_cast<CharIndex>(player.GetData()->charIndex);
+			int index = g_interfaces.pPaletteManager->FindCustomPalIndex(character, botPalette[slot].c_str());
+			if (index >= 0) {
+				g_interfaces.pPaletteManager->SwitchPalette(character, player.GetPalHandle(), index);
+			}
+		}
 	}
 }
 
@@ -2105,6 +2157,7 @@ std::vector<std::string> CbrInterface::updateAutoReplay() {
 			}
 			data.generateTreeFromOldReplay();
 			setCbrData(data, slot);
+			useBotFile(slot, found->second);
 		}
 		catch (const std::exception&) {
 			messages.push_back("Could not read the bot file for " + name);

@@ -44,6 +44,10 @@ public:
     bool transitionWaiting = false;
     size_t transitionState = 0;
     int lastInput = 5;
+    // Guard assist: chance in percent to block an incoming attack
+    int guard = 0;
+    int threatFrames = 0;
+    bool guardRolled = false;
     costWeights costs;
     std::array<float, 200> curCosts;
     std::string debugText = "";
@@ -82,6 +86,7 @@ public:
     std::vector<CbrReplayFile>* getReplayFiles();
     CbrReplayFile* getLastReplay();
     int CBRcomputeNextAction(Metadata*);
+    int chooseInput(Metadata*);
     int inverseInput(int);
     bool switchCaseCheck(Metadata* curGamestate, CbrReplayFile& replay);
 

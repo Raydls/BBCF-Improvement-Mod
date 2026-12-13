@@ -1,3 +1,5 @@
+#include <set>
+#include "CBR/StrictFilter.h"
 #include "MainWindow.h"
 
 //#include "CBR/CharacterStorage.h"
@@ -33,6 +35,111 @@ MainWindow::MainWindow(const std::string& windowTitle, bool windowClosable, Wind
 #endif
 
 	m_windowTitle += "###MainTitle"; // Set unique identifier
+}
+
+namespace {
+	void ShowBotProfile(int slot) {
+		auto& cbr = g_interfaces.cbrInterface;
+		auto& player = slot == 0 ? g_interfaces.player1 : g_interfaces.player2;
+		if (player.IsCharDataNullPtr() || !g_interfaces.pPaletteManager) { return; }
+		ImGui::PushID(100 + slot);
+		if (ImGui::TreeNode("Bot profile")) {
+			auto character = static_cast<CharIndex>(player.GetData()->charIndex);
+			ImGui::PushItemWidth(130);
+			const char* current = cbr.botPalette[slot].empty() ? "(unchanged)" : cbr.botPalette[slot].c_str();
+			if (ImGui::Button(current)) { ImGui::OpenPopup("bot_palette"); }
+			ImGui::SameLine();
+			ImGui::Text("Palette");
+			if (ImGui::BeginPopup("bot_palette")) {
+				auto& palettes = g_interfaces.pPaletteManager->GetCustomPalettesVector()[character];
+				for (int i = 0; i < static_cast<int>(palettes.size()); ++i) {
+					ImGui::PushID(i);
+					if (ImGui::Selectable(palettes[i].palInfo.palName)) {
+						cbr.botPalette[slot] = palettes[i].palInfo.palName;
+						g_interfaces.pPaletteManager->SwitchPalette(character, player.GetPalHandle(), i);
+					}
+					ImGui::PopID();
+				}
+				ImGui::EndPopup();
+			}
+			ImGui::SliderInt("Guard %", &cbr.guard[slot], 0, 100);
+			if (ImGui::IsItemHovered()) {
+				ImGui::SetTooltip("Chance to block a close incoming attack. Ground overheads can still get through.");
+			}
+			ImGui::PopItemWidth();
+			if (cbr.botFile[slot].empty()) {
+				ImGui::TextDisabled("Load or save a bot first");
+			}
+			else if (ImGui::Button("Save profile")) {
+				cbr.saveProfile(slot);
+			}
+			ImGui::TreePop();
+		}
+		ImGui::PopID();
+	}
+
+	void ShowReplayManager(int slot) {
+		static std::set<int> selected[2];
+		auto& cbr = g_interfaces.cbrInterface;
+		ImGui::PushID(200 + slot);
+		if (ImGui::TreeNode("Manage replays")) {
+			auto* files = cbr.getCbrData(slot)->getReplayFiles();
+			const int count = static_cast<int>(files->size());
+			std::vector<int> weak;
+
+			ImGui::BeginChild("list", ImVec2(0, 150), true);
+			for (int i = 0; i < count; ++i) {
+				auto& replay = (*files)[i];
+				auto* cases = replay.getCaseBase();
+				int landed = 0, taken = 0, frames = 0;
+				for (int k = 0; k < static_cast<int>(cases->size()); ++k) {
+					frames = (*cases)[k].getEndIndex();
+					if (k == 0) { continue; }
+					auto now = (*cases)[k].getMetadata()->getHit();
+					auto before = (*cases)[k - 1].getMetadata()->getHit();
+					if (now[1] && !before[1]) { ++landed; }
+					if (now[0] && !before[0]) { ++taken; }
+				}
+				if (taken > landed) { weak.push_back(i); }
+
+				char label[128];
+				snprintf(label, sizeof(label), "#%d vs %s  %ds  hit %d / got hit %d",
+					i + 1, replay.getCharNames()[1].c_str(), frames / 60, landed, taken);
+				bool marked = selected[slot].count(i) != 0;
+				if (ImGui::Selectable(label, marked)) {
+					if (marked) { selected[slot].erase(i); }
+					else { selected[slot].insert(i); }
+				}
+			}
+			ImGui::EndChild();
+
+			if (ImGui::Button("Select weak")) {
+				selected[slot] = std::set<int>(weak.begin(), weak.end());
+			}
+			ImGui::SameLine();
+			if (ImGui::Button("Clear")) { selected[slot].clear(); }
+			if (!selected[slot].empty()) {
+				ImGui::SameLine();
+				if (ImGui::Button("Delete selected")) { ImGui::OpenPopup("confirm_delete"); }
+			}
+			if (ImGui::BeginPopup("confirm_delete")) {
+				ImGui::Text("Delete %d replays?", static_cast<int>(selected[slot].size()));
+				if (ImGui::Button("Yes, delete")) {
+					// Stop the bot first so it isn't reading a replay that goes away
+					cbr.EndCbrActivities(slot);
+					for (auto it = selected[slot].rbegin(); it != selected[slot].rend(); ++it) {
+						cbr.getCbrData(slot)->deleteReplays(*it, *it);
+					}
+					selected[slot].clear();
+					ImGui::CloseCurrentPopup();
+				}
+				ImGui::EndPopup();
+			}
+			ImGui::TextDisabled("Press Save to keep the changes");
+			ImGui::TreePop();
+		}
+		ImGui::PopID();
+	}
 }
 
 void MainWindow::BeforeDraw()
@@ -500,6 +607,13 @@ void MainWindow::DrawCBRAiSection() const
 			g_interfaces.cbrInterface.saveAutoReplay();
 		}
 
+		if (ImGui::Checkbox("Strict Recording", &StrictFilter::enabled())) {
+			g_interfaces.cbrInterface.saveAutoReplay();
+		}
+		if (ImGui::IsItemHovered()) {
+			ImGui::SetTooltip("New recordings skip long idling, close whiffed attacks and what led to getting hit.");
+		}
+
 		ImGui::Text("Names for players in versus mode:");
 		ImGui::InputText("Player1Name", g_interfaces.cbrInterface.nameVersusP1, IM_ARRAYSIZE(g_interfaces.cbrInterface.nameVersusP1));
 		ImGui::InputText("Player2Name", g_interfaces.cbrInterface.nameVersusP2, IM_ARRAYSIZE(g_interfaces.cbrInterface.nameVersusP2));
@@ -533,6 +647,8 @@ void MainWindow::DrawCBRAiSection() const
 		if (ImGui::IsItemHovered()) {
 			ImGui::SetTooltip("Offline only. Favors moves in the bot's data that fit this style.\nIt can't add moves the bot never recorded.");
 		}
+		ShowBotProfile(0);
+		ShowReplayManager(0);
 		if (ImGui::Checkbox("Auto Replay##auto0", &g_interfaces.cbrInterface.autoReplay[0])) {
 			g_interfaces.cbrInterface.saveAutoReplay();
 			g_interfaces.cbrInterface.autoReplayApplied[0] = false;
@@ -619,6 +735,8 @@ void MainWindow::DrawCBRAiSection() const
 			g_interfaces.cbrInterface.getCbrData(0)->setPlayerName(g_interfaces.cbrInterface.playerName);
 			g_interfaces.cbrInterface.getCbrData(0)->setCharName(g_interfaces.player1.GetData()->char_abbr);
 			g_interfaces.cbrInterface.SaveCbrDataThreaded(*g_interfaces.cbrInterface.getCbrData(0), true);
+			g_interfaces.cbrInterface.botFile[0] = g_interfaces.cbrInterface.makeFilenameCbr(g_interfaces.cbrInterface.playerName, g_interfaces.player1.GetData()->char_abbr);
+			g_interfaces.cbrInterface.saveProfile(0);
 			g_interfaces.cbrInterface.rememberBot(0, g_interfaces.player1.GetData()->char_abbr,
 				g_interfaces.cbrInterface.makeFilenameCbr(g_interfaces.cbrInterface.playerName, g_interfaces.player1.GetData()->char_abbr));
 		}
@@ -654,6 +772,8 @@ void MainWindow::DrawCBRAiSection() const
 		if (ImGui::IsItemHovered()) {
 			ImGui::SetTooltip("Offline only. Favors moves in the bot's data that fit this style.\nIt can't add moves the bot never recorded.");
 		}
+		ShowBotProfile(1);
+		ShowReplayManager(1);
 		if (ImGui::Checkbox("Auto Replay##auto1", &g_interfaces.cbrInterface.autoReplay[1])) {
 			g_interfaces.cbrInterface.saveAutoReplay();
 			g_interfaces.cbrInterface.autoReplayApplied[1] = false;
@@ -744,6 +864,8 @@ void MainWindow::DrawCBRAiSection() const
 			g_interfaces.cbrInterface.getCbrData(1)->setPlayerName(g_interfaces.cbrInterface.playerName);
 			g_interfaces.cbrInterface.getCbrData(1)->setCharName(g_interfaces.player2.GetData()->char_abbr);
 			g_interfaces.cbrInterface.SaveCbrDataThreaded(*g_interfaces.cbrInterface.getCbrData(1), true);
+			g_interfaces.cbrInterface.botFile[1] = g_interfaces.cbrInterface.makeFilenameCbr(g_interfaces.cbrInterface.playerName, g_interfaces.player2.GetData()->char_abbr);
+			g_interfaces.cbrInterface.saveProfile(1);
 			g_interfaces.cbrInterface.rememberBot(1, g_interfaces.player2.GetData()->char_abbr,
 				g_interfaces.cbrInterface.makeFilenameCbr(g_interfaces.cbrInterface.playerName, g_interfaces.player2.GetData()->char_abbr));
 		}

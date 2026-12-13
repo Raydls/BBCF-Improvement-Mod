@@ -55,6 +55,8 @@ int CbrData::getCharacterIndex() {
 
 void CbrData::AddReplay(CbrReplayFile& f)
 {
+    // Strict recording can leave nothing worth keeping
+    if (f.getCaseBaseLength() == 0) { return; }
     replayFiles.push_back(f);
     int lastIndex = replayFiles.size()-1;
     for (int i = 0; i < replayFiles[lastIndex].getCaseBaseLength(); i++) {
@@ -103,6 +105,29 @@ void CbrData::setCharName(std::string s) {
 
 
 int CbrData::CBRcomputeNextAction(Metadata* curGamestate) {
+    int chosen = chooseInput(curGamestate);
+
+    if (!curGamestate->getAttack()[1]) {
+        threatFrames = 0;
+        return chosen;
+    }
+    if (threatFrames == 0) {
+        guardRolled = std::rand() % 100 < guard;
+    }
+    ++threatFrames;
+
+    bool free = curGamestate->getNeutral()[0] || curGamestate->getBlocking()[0];
+    bool close = std::abs(curGamestate->getPosX()[0] - curGamestate->getPosX()[1]) < 350000;
+    // Only early in the attack, so the bot can still punish the recovery
+    if (!guardRolled || !free || !close || curGamestate->getHit()[0] || curGamestate->getAttack()[0] || threatFrames > 30) {
+        return chosen;
+    }
+    bool high = curGamestate->getAir()[1];
+    if (curGamestate->getFacing()) { return high ? 6 : 3; }
+    return high ? 4 : 1;
+}
+
+int CbrData::chooseInput(Metadata* curGamestate) {
     float bestComparison = 9999999;
     int bestReplay = -1;
     int bestCase = -1;

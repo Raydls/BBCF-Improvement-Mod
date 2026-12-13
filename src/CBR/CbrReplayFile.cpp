@@ -4,6 +4,7 @@
 #include "CbrReplayFile.h"
 #include "Metadata.h"
 #include "AnnotatedReplay.h"
+#include "StrictFilter.h"
 
 
 
@@ -643,6 +644,9 @@ CbrGenerationError CbrReplayFile::makeFullCaseBase(AnnotatedReplay* ar, std::str
     ret = MakeCaseBase(ar, charName, start, end, 0);
     if (ret.errorCount > 0) {
         ret = MakeCaseBase(&testCopy, charName, start, end, 0);
+    }
+    if (StrictFilter::enabled() && ret.errorCount == 0) {
+        StrictFilter::apply(cbrCase, input);
     }
     return ret;
 }

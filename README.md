@@ -66,6 +66,17 @@ Pick a **Style** for each side (Training and Versus). A style makes moves that d
 | Auto | Aggressive when behind on health, Careful when ahead |
 | Random | One of the five fighting styles, rerolled when the bot resets |
 
+## Bot profiles
+
+Open **Bot profile** under a side. Pick a custom **Palette**, set the **Style** and **Guard %**, then press **Save profile**. They come back when that bot is loaded.
+
+**Guard %** is how often the bot blocks a close attack. It guards high against air attacks and low otherwise, so ground overheads and throws still work on it. Projectiles rely on its recorded data.
+
+## Better data
+
+- **Strict Recording** (in the menu outside a match) skips idling over 4 seconds, close attacks that touch nothing, and what you did just before getting hit. It only affects new recordings.
+- **Manage replays** lists each recording. **Select weak** marks those where you got hit more than you hit. Delete them, then press **Save**.
+
 ## Reversals (Training)
 
 Open **Reversal Actions**, record one or more actions, then turn on **Reversal Active** (or press F4). Save a set by name, and use **Saved files...** then **Load Rev** to get it back.

@@ -120,6 +120,14 @@ public:
 	bool autoReplayLoaded = false;
 	int personality[2] = { 0, 0 };
 	void applyPersonality();
+	// Per bot profile (palette, style, guard), stored next to the bot file
+	std::string botFile[2];
+	bool profilePending[2] = { false, false };
+	int guard[2] = { 0, 0 };
+	std::string botPalette[2];
+	void useBotFile(int slot, const std::string& path);
+	void saveProfile(int slot);
+	void applyProfiles();
 	// Bots saved by auto record, waiting to be remembered
 	std::vector<std::pair<int, std::pair<std::string, std::string>>> pendingBots;
 	void loadAutoReplay();
