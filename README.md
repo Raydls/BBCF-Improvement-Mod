@@ -1,85 +1,101 @@
-# BBCF-Improvement-Mod AI edition
-This version of the BBCF Improvement mod adds an experimental AI that can learn from players and be used for a variety of training practices.
-For a quick overview look at the video here: https://youtu.be/74DYdpBzIOs
+# BBCF Improvement Mod: AI edition (offline fork)
 
-Join the [BB Improvement Mod Discord Server](https://discord.gg/j2mCX9s) to discuss about the development and the game itself!
+A fork of [KDing0's AI edition](https://github.com/KDing0/BBCF-Improvement-Mod) of the BBCF Improvement Mod, focused on **offline play**, including on Android with Bannerlator. The AI learns by copying recorded play, and you can fight it or make bots fight each other.
 
-## What you can do with the AI system:
-- Have it learn from you and your opponents while you play online, to create AI copies of your opponents.
-- You can play against these AI opponents in training mode to practice against them. This allows you to practice matchups player and character matchups at your leisure.
-- You can record your own actions in training mode to create AI bots that an be used for specific training scenarios, allowing for specialized practice.
-- You can share your AI data in a global server, allowing you to easily access specialized training bots (assuming people in the community create and share these bots)
+See [CHANGELOG.md](CHANGELOG.md) for what's new.
 
-## Install:
-Two versions available, the standalone version and a version that merges the AI with the features from:
-https://github.com/libreofficecalc/BBCF-Improvement-Mod
-Download whichever version you prefer (the libre version has far more features, in case you don't know the difference) and unpack all files in the .zip folder where the BBCF.exe is located.
+## Install
 
-## Detailed Guide:
+1. Download the zip from the [Releases page](https://github.com/Raydls/BBCF-Improvement-Mod/releases) and extract it.
+2. Back up any `dinput8.dll`, `settings.ini` and `palettes.ini` already in your game folder.
+3. Copy the files next to `BBCF.exe`. Keep your old `settings.ini` if you changed it.
+4. Start the game and press **F1**.
 
-### Main Menu Window:
-![image](https://github.com/KDing0/BBCF-Improvement-Mod/assets/38357906/e14bdcc0-0162-4223-8bf3-ec6623084c68)
+**Bannerlator / Winlator:** if the menu doesn't appear, set the `dinput8` DLL override to `native, builtin`. Map the F-keys below to on-screen or controller buttons.
 
-This window is only open while you are not in a battle.
-- **CBR AI Explanation:** Hover the mouse over the "?" to get some basic info about how to use the AI.
-- **Auto Record Myself:** When checked will generate AI data that will be saved locally after every played match. The mod will ask you to save the data or dismiss it by pressing F8/f9. These keys can be changed in the settings.ini file.
-- **Auto Record Opponents:** Like the above but for any opponent you fight.
-- **Auto Upload Data:** Saves the data immediately to the community server when checked.
-- **Auto Saving in Lobby:** When returning to the lobby or main menu, saves all unsaved AI data as if the F8 key was pressed. Good if you always want to save data but don't want to keep pressing F8.
+## Hotkeys
 
-### AI Control Window:
-![image](https://github.com/KDing0/BBCF-Improvement-Mod/assets/38357906/84aef291-3e10-4824-a0f2-f86db98b2ecd)
+| Key | Action | Where |
+|---|---|---|
+| F1 | Mod menu | Anywhere |
+| F2 | Online window | Anywhere |
+| F3 | Hide or show the HUD | Matches |
+| F4 | Reversals on or off | Training |
+| F6 | Freeze or unfreeze | Training, Versus, Replay |
+| F7 | Step one frame while frozen (hold to repeat) | Training, Versus, Replay |
+| F8 | Save auto-recorded AI data | Outside a match |
+| F9 | Discard auto-recorded AI data | Anywhere |
 
-The AI control window is only available while in a match. This window is split into two sides, one for player 1 and the other for player 2.
-Any button or info detailed on one side applies only to the character controlled by the respective player.
+You can change keys (F1 to F9) in `settings.ini`.
 
-- **Replays:** Details how many AI recordings are stored in the AI file currently loaded for each player.
-- **Frames Recorded:** This value counts up when recording new data for the AI to learn from.
-- **Input:** The input each player is executing is stored as a value. Mostly useful for testing/debugging.
-- **Record:** When pressed starts recording all actions the respective player executes until the recording ends. Pressing it again ends the recording and stores the data of the recording in the Replay data, which can be seen by the Replay counter going up. Restarting training mode while recording will also store the recording, but restart the recording.
-- **Replaying:** Turns on the AI by using the replay data stored for this player, as indicated by the "Replays" counter. The AI will use any recordings given to it to determine how it should behave in any given situation, meaning that the AI can only do what someone taught it beforehand.
-- **Instant Learning:** Only available in mirror matches. This is basically recording and replaying combined into one, but the recorded data is utilized by the AI system immediately 1 frame after observing it instead of requiring you to save it first.
-- **Delete/Last:** Deletes a certain amount of replays from the replay data. The range can be determined at the bottom with Replay Deletion Range. Setting 0 and 10 in that setting would delete replays 0 to 10 for example. Pressing Last deletes the last replay from the data.
-- **Save:** Saves the replay data to your hard drive, you can save it under a certain name by filling out the "Player Name" text box.
-- **Load:** Opens a window to load AI data from your hard drive based on the character you are playing, which lists all AI data relevant for that character, which you can load by pressing the "Load" button.
-- **Load By Name:** Like load except it immediately loads data based on the name written in "Player Name"
-- **Ai Activity:** Lets you know what you are currently doing with the AI so you can turn it on/off.
-  
-### Weight Settings
-![image](https://github.com/KDing0/BBCF-Improvement-Mod/assets/38357906/6b0a5fb8-3faf-4e41-ad56-b72cd6d47cf2)
-Lets you adjust in-depth AI decision-making settings. Every value displayed corresponds to a variable the AI uses for decision-making and how heavily it is weighted. The weighting can be adjusted to change how important the AI considers the variable.
-Higher values = more important. These values can be different for Neutral(Basic), Pressure, Blocking, and Combo.
+## Make your first bot
 
-### Ai Filehost
-![image](https://github.com/KDing0/BBCF-Improvement-Mod/assets/38357906/abb8978a-a280-48bc-9076-caa9f84ede5f)
-The Filehost window lets you search for files on the server as well as files stored on your local hard drive. You need to be logged into network mode to access the server data.
-You can filter the data by checking for exact name matches for "Uploader" and  "Player Name". 
-"Player Character" and "Opponent character" check for a shortened name of the character (Bullet is bl for example). 
-And Replay count checks weather the AI data contains at least the set amount of replays.
-![image](https://github.com/KDing0/BBCF-Improvement-Mod/assets/38357906/1f514c2b-cf9b-4188-b109-8ed4d69fe466)
+1. Start **Training** and press **F1**, then open **CBR AI**.
+2. Under Player 1, press **Record**, play for a few minutes, then press **Record** again.
+3. Check that **Replays** went up.
+4. Type a name in **Player Name** and press **Save**. Files go in the `CBRsave` folder.
 
+The bot only knows what you showed it. Record different situations: approaching, defending, waking up and punishing.
 
-## Compiling and usage
-BBCF Improvement Mod is coded using Visual Studio 2019 (toolset v142). <br>
-To compile, you should only need to load the sln file and compile as-is. No changes should be needed to the solution or source.<br>
-Copy the compiled binary, settings.ini, and palettes.ini files from the bin/ folder into the game's root folder.
+## Learning from matches
 
-## Requirements
-- Visual Studio 2019 (toolset v142) (Windows SDK 10)
+In the menu outside a match:
 
-## Thanks to the people who have helped the mod along the way
-* KoviDomi
-* Neptune
-* Rouzel
-* Dormin
-* NeoStrayCat
-* Microsoft Excel/libreofficecalc
-* PC_volt
-* Everybody in the BlazBlue PC community that has given support or feedback of any kind!
+- **Auto Record Myself** and **Auto Record Opponents** learn from the matches you play. Very short recordings (under 600 frames, about 10 seconds) are skipped.
+- **Auto Saving In Lobby** saves what was recorded when you leave the match.
+- **Auto Upload Own Data** sends your data to the community server. It is on by default, so **untick it if you want to stay offline**.
 
-## Extra thanks to
-Atom0s for their DirectX9.0 Hooking article<br>
-Durante for their dsfix source
+## Fight a bot, or make bots fight
+
+1. Start **Training** or **Versus** and open **CBR AI**.
+2. Under the side you want the bot on, press **Load** and pick its data.
+3. Press **Replaying**. Use **Replaying Both** for bot against bot.
+
+**Auto Replay** does this for you each match, using the last bot you loaded or saved for that character. It replaces unsaved AI data on that side, so save first. For two different bots of the same character, load one on each side.
+
+For a tournament, you run the bracket yourself: load a bot on each side, play the match and note the winner.
+
+## Play styles (offline only)
+
+Pick a **Style** for each side. A style makes moves that don't fit it less likely. It can't invent moves the bot never recorded.
+
+| Style | What it favors |
+|---|---|
+| Normal | Plain imitation |
+| Aggressive | Attacking, not backing off |
+| Careful | Not rushing in or swinging up close |
+| Counter | Waiting, then attacking when attacked |
+| Zoning | Attacking from range |
+| Defense | Blocking and holding back |
+| Auto | Aggressive when behind on health, Careful when ahead |
+| Random | One of the five fighting styles, rerolled when the bot resets |
+
+## Reversals (Training)
+
+Open **Reversal Actions**, record one or more actions, then turn on **Reversal Active** (or press F4). Save a set by name, and use **Saved files...** then **Load Rev** to get it back.
+
+## Troubleshooting
+
+- **Bot doesn't move:** check that **Replays** is above 0 on that side and **Replaying** is on.
+- **"No saved bot yet":** load or save a bot for that character once.
+- **Styles feel the same:** the bot needs more varied data.
+- **Game won't start:** put your backed-up `dinput8.dll` back and open an issue.
+
+## Building
+
+Push to your fork and run **Build mod** under **Actions**. To publish a release, push a tag starting with `v`; the workflow creates a draft release for you to check and publish.
+
+## Credits
+
+- **KDing0**: AI edition and the case-based AI this fork builds on
+- **KoviDomi**: the original BBCF Improvement Mod
+- **libreofficecalc (Microsoft Excel)**, **Neptune**, **Rouzel**, **Dormin**, **NeoStrayCat**, **PC_volt** and the BlazBlue PC community
+- **Atom0s** for the DirectX 9 hooking article and **Durante** for the dsfix source
+- **Dear ImGui**, **Boost**, **cpp-httplib** and **OpenSSL**
+- **Raydls**: this fork, its direction and testing
+- Code and documentation for this fork were written with help from **Claude** (Anthropic)
+
+Licensed under GPL-3.0. See [LICENSE](LICENSE).
 
 ## Legal
 ```
