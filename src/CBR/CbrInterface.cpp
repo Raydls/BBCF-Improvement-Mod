@@ -15,6 +15,7 @@
 #include "CharacterStorage.h"
 #include <boost/algorithm/string.hpp>
 #include <Core/interfaces.h>
+#include <Game/gamestates.h>
 
 
 #define DebugPrint false
@@ -823,6 +824,12 @@ void CbrInterface::LoadCbrData(std::string playerName, std::string characterName
 boost::thread LoadCbrDataThread;
 void CbrInterface::LoadCbrData(std::string filename, bool run, int playerNr) {
 	
+	if (run && (playerNr == 0 || playerNr == 1)) {
+		auto& player = playerNr == 0 ? g_interfaces.player1 : g_interfaces.player2;
+		if (!player.IsCharDataNullPtr()) {
+			rememberBot(playerNr, player.GetData()->char_abbr, filename);
+		}
+	}
 	if (run && threadActive == false) {
 		threadActive = true;
 		LoadCbrComplete = false;
@@ -875,7 +882,7 @@ void CbrInterface::MergeCbrDataThreaded(std::string filename, bool run, int play
 	}
 	if (MergeCbrComplete == true && threadActive == true && MergeCbrDataThread.joinable()) {
 		threadActive = false;
-		LoadCbrDataThread.join();
+		MergeCbrDataThread.join();
 		MergeCbrComplete = false;
 	}
 	return;
@@ -1998,4 +2005,95 @@ ImVec2 CbrInterface::CalculateObjWorldPosition(const CharData* charObj)
 		floor(posX / 1000 * 0.346f),
 		floor(posY / 1000 * 0.346f)
 	);
+}
+
+void CbrInterface::loadAutoReplay() {
+	if (autoReplayLoaded) { return; }
+	autoReplayLoaded = true;
+	std::ifstream in("CBRsave\\AutoReplay.txt");
+	std::string line;
+	while (std::getline(in, line)) {
+		auto tab = line.find('\t');
+		if (tab == std::string::npos) { continue; }
+		auto key = line.substr(0, tab);
+		auto value = line.substr(tab + 1);
+		if (key == "auto1") { autoReplay[0] = value == "1"; }
+		else if (key == "auto2") { autoReplay[1] = value == "1"; }
+		else { rememberedBots[key] = value; }
+	}
+}
+
+void CbrInterface::saveAutoReplay() {
+	boost::system::error_code ec;
+	boost::filesystem::create_directory("CBRsave", ec);
+	std::ofstream out("CBRsave\\AutoReplay.txt");
+	out << "auto1\t" << (autoReplay[0] ? "1" : "0") << "\n";
+	out << "auto2\t" << (autoReplay[1] ? "1" : "0") << "\n";
+	for (const auto& bot : rememberedBots) {
+		out << bot.first << "\t" << bot.second << "\n";
+	}
+}
+
+void CbrInterface::rememberBot(int slot, const std::string& character, const std::string& path) {
+	loadAutoReplay();
+	rememberedBots[std::to_string(slot) + character] = path;
+	saveAutoReplay();
+}
+
+std::vector<std::string> CbrInterface::updateAutoReplay() {
+	std::vector<std::string> messages;
+	loadAutoReplay();
+
+	// Offline only, once per match for each player
+	if (!isInMatch() || !(*g_gameVals.pGameMode == GameMode_Versus || *g_gameVals.pGameMode == GameMode_Training)) {
+		autoReplayApplied[0] = false;
+		autoReplayApplied[1] = false;
+		return messages;
+	}
+	if (g_interfaces.player1.IsCharDataNullPtr() || g_interfaces.player2.IsCharDataNullPtr()) {
+		return messages;
+	}
+
+	for (int slot = 0; slot < 2; ++slot) {
+		if (!autoReplay[slot] || autoReplayApplied[slot]) { continue; }
+		autoReplayApplied[slot] = true;
+
+		auto& player = slot == 0 ? g_interfaces.player1 : g_interfaces.player2;
+		std::string character = player.GetData()->char_abbr;
+		std::string name = "P" + std::to_string(slot + 1) + " (" + character + ")";
+
+		// Prefer this side's last bot, otherwise the one last used on the other side
+		auto found = rememberedBots.find(std::to_string(slot) + character);
+		if (found == rememberedBots.end()) {
+			found = rememberedBots.find(std::to_string(1 - slot) + character);
+		}
+		if (found == rememberedBots.end()) {
+			messages.push_back("No saved bot yet for " + name + ". Load or save one first.");
+			continue;
+		}
+
+		try {
+			// Loaded right away (brief pause) so it can never race with the match
+			auto data = LoadCbrDataNoThread(found->second);
+			if (data.getPlayerName() == "-1") {
+				messages.push_back("Bot file missing for " + name);
+				continue;
+			}
+			data.generateTreeFromOldReplay();
+			setCbrData(data, slot);
+		}
+		catch (const std::exception&) {
+			messages.push_back("Could not read the bot file for " + name);
+			continue;
+		}
+
+		if (getCbrData(slot)->getReplayCount() <= 0) {
+			messages.push_back("The saved bot for " + name + " is empty");
+			continue;
+		}
+		getCbrData(slot)->resetCbr();
+		(slot == 0 ? Replaying : ReplayingP2) = true;
+		messages.push_back("Auto replay ON for " + name);
+	}
+	return messages;
 }

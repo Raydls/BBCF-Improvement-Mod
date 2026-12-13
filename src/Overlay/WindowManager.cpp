@@ -325,6 +325,13 @@ void WindowManager::DrawAllWindows() const
 }
 
 void WindowManager::CbrUIManagement() {
+	// Finish background load/save jobs even when the file window is closed
+	g_interfaces.cbrInterface.clearThreads();
+	for (const auto& message : g_interfaces.cbrInterface.updateAutoReplay())
+	{
+		g_notificationBar->AddNotification("%s", message.c_str());
+	}
+
 	int stateVal = stateChange(*g_gameVals.pGameState);
 	if (g_interfaces.cbrInterface.autoRecordFinished == true ) {
 		if (g_interfaces.cbrInterface.autoRecordConfirmation == false && stateVal == 16) {

@@ -1,5 +1,6 @@
 #pragma once
 #include <deque>
+#include <map>
 #include <CBR/AnnotatedReplay.h>
 #include <CBR/CbrData.h>
 #include <Windows.h>
@@ -111,6 +112,16 @@ public:
 
 	//int cbrTriggeredThisFrame = 99;
 	//int cbrTriggeredThisFrameP2 = 99;
+
+	// Offline auto replay (Versus and Training)
+	bool autoReplay[2] = { false, false };
+	bool autoReplayApplied[2] = { false, false };
+	std::map<std::string, std::string> rememberedBots; // slot + character -> file
+	bool autoReplayLoaded = false;
+	void loadAutoReplay();
+	void saveAutoReplay();
+	void rememberBot(int slot, const std::string& character, const std::string& path);
+	std::vector<std::string> updateAutoReplay(); // returns messages to show
 
 	bool Recording = false;
 	bool Replaying = false;

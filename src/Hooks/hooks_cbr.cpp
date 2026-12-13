@@ -315,7 +315,7 @@ int CBRLogic(int input, int playerNr, int controllerNr, bool readOnly, bool writ
 			if (writeOnly && controllerNr >= 0 && (g_interfaces.cbrInterface.Replaying || g_interfaces.cbrInterface.instantLearningP2 == true)) {
 				input = g_interfaces.cbrInterface.getCbrData(0)->CBRcomputeNextAction(meta.get());
 			}
-			if (readOnly && ((g_interfaces.cbrInterface.autoRecordActive && ((g_interfaces.cbrInterface.autoRecordGameOwner && controllerNr == 0) || (g_interfaces.cbrInterface.autoRecordAllOtherPlayers && (controllerNr == 1 || controllerNr == -1)))) || g_interfaces.cbrInterface.Recording || g_interfaces.cbrInterface.instantLearning == true)) {
+			if (readOnly && ((g_interfaces.cbrInterface.autoRecordActive && !g_interfaces.cbrInterface.Replaying && ((g_interfaces.cbrInterface.autoRecordGameOwner && controllerNr == 0) || (g_interfaces.cbrInterface.autoRecordAllOtherPlayers && (controllerNr == 1 || controllerNr == -1)))) || g_interfaces.cbrInterface.Recording || g_interfaces.cbrInterface.instantLearning == true)) {
 				if (netplayMemory) {
 					auto meta2 = g_interfaces.cbrInterface.netplayMemory[0];
 					g_interfaces.cbrInterface.netplayMemory[0] = meta;
@@ -351,7 +351,7 @@ int CBRLogic(int input, int playerNr, int controllerNr, bool readOnly, bool writ
 				input = g_interfaces.cbrInterface.getCbrData(1)->CBRcomputeNextAction(meta.get());
 			}
 			LOG_ASM(2, "PreReadP2\n");
-			if (readOnly && ((g_interfaces.cbrInterface.autoRecordActive && ((g_interfaces.cbrInterface.autoRecordGameOwner && controllerNr == 0) || (g_interfaces.cbrInterface.autoRecordAllOtherPlayers && (controllerNr == 1 || controllerNr == -1)))) || g_interfaces.cbrInterface.RecordingP2 || g_interfaces.cbrInterface.instantLearningP2 == true)) {
+			if (readOnly && ((g_interfaces.cbrInterface.autoRecordActive && !g_interfaces.cbrInterface.ReplayingP2 && ((g_interfaces.cbrInterface.autoRecordGameOwner && controllerNr == 0) || (g_interfaces.cbrInterface.autoRecordAllOtherPlayers && (controllerNr == 1 || controllerNr == -1)))) || g_interfaces.cbrInterface.RecordingP2 || g_interfaces.cbrInterface.instantLearningP2 == true)) {
 				LOG_ASM(2, "ReadP2\n");
 				if (netplayMemory) {
 					auto meta2 = g_interfaces.cbrInterface.netplayMemory[1];

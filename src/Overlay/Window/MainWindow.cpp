@@ -492,6 +492,14 @@ void MainWindow::DrawCBRAiSection() const
 			g_interfaces.cbrInterface.saveSettings();
 		}
 
+		g_interfaces.cbrInterface.loadAutoReplay();
+		if (ImGui::Checkbox("Auto Replay P1", &g_interfaces.cbrInterface.autoReplay[0])) {
+			g_interfaces.cbrInterface.saveAutoReplay();
+		}
+		if (ImGui::Checkbox("Auto Replay P2", &g_interfaces.cbrInterface.autoReplay[1])) {
+			g_interfaces.cbrInterface.saveAutoReplay();
+		}
+
 		ImGui::Text("Names for players in versus mode:");
 		ImGui::InputText("Player1Name", g_interfaces.cbrInterface.nameVersusP1, IM_ARRAYSIZE(g_interfaces.cbrInterface.nameVersusP1));
 		ImGui::InputText("Player2Name", g_interfaces.cbrInterface.nameVersusP2, IM_ARRAYSIZE(g_interfaces.cbrInterface.nameVersusP2));
@@ -516,6 +524,17 @@ void MainWindow::DrawCBRAiSection() const
 		ImGui::Text("Replays: %d", g_interfaces.cbrInterface.getCbrData(0)->getReplayCount());
 		ImGui::Text("FramesRecorded: %d",g_interfaces.cbrInterface.getAnnotatedReplay(1)->getInputSize());
 		ImGui::Text("Input: %d", g_interfaces.cbrInterface.input);
+		g_interfaces.cbrInterface.loadAutoReplay();
+		if (ImGui::Checkbox("Auto Replay##auto0", &g_interfaces.cbrInterface.autoReplay[0])) {
+			g_interfaces.cbrInterface.saveAutoReplay();
+			g_interfaces.cbrInterface.autoReplayApplied[0] = false;
+			if (!g_interfaces.cbrInterface.autoReplay[0]) {
+				g_interfaces.cbrInterface.EndCbrActivities(0);
+			}
+		}
+		if (ImGui::IsItemHovered()) {
+			ImGui::SetTooltip("Offline only. Each match, loads the last bot used for this character and lets it play.\nThis replaces unsaved AI data in this slot.");
+		}
 		ImVec2 buttonSize = { 120,20 };
 		ImVec2 buttonSizeHalf = { 60,20 };
 
@@ -529,7 +548,7 @@ void MainWindow::DrawCBRAiSection() const
 				g_interfaces.cbrInterface.EndCbrActivities(0, true);
 			}
 		}
-		if (!(*g_gameVals.pGameMode == GameMode_Versus)) {
+		{
 			if (ImGui::Button("Replaying", buttonSize))
 			{
 
@@ -592,6 +611,8 @@ void MainWindow::DrawCBRAiSection() const
 			g_interfaces.cbrInterface.getCbrData(0)->setPlayerName(g_interfaces.cbrInterface.playerName);
 			g_interfaces.cbrInterface.getCbrData(0)->setCharName(g_interfaces.player1.GetData()->char_abbr);
 			g_interfaces.cbrInterface.SaveCbrDataThreaded(*g_interfaces.cbrInterface.getCbrData(0), true);
+			g_interfaces.cbrInterface.rememberBot(0, g_interfaces.player1.GetData()->char_abbr,
+				g_interfaces.cbrInterface.makeFilenameCbr(g_interfaces.cbrInterface.playerName, g_interfaces.player1.GetData()->char_abbr));
 		}
 
 		if (ImGui::IsItemHovered())
@@ -616,6 +637,17 @@ void MainWindow::DrawCBRAiSection() const
 		ImGui::Text("Replays: %d", g_interfaces.cbrInterface.getCbrData(1)->getReplayCount());
 		ImGui::Text("FramesRecorded: %d", g_interfaces.cbrInterface.getAnnotatedReplay(0)->getInputSize());
 		ImGui::Text("Input: %d", g_interfaces.cbrInterface.inputP2);
+		g_interfaces.cbrInterface.loadAutoReplay();
+		if (ImGui::Checkbox("Auto Replay##auto1", &g_interfaces.cbrInterface.autoReplay[1])) {
+			g_interfaces.cbrInterface.saveAutoReplay();
+			g_interfaces.cbrInterface.autoReplayApplied[1] = false;
+			if (!g_interfaces.cbrInterface.autoReplay[1]) {
+				g_interfaces.cbrInterface.EndCbrActivities(1);
+			}
+		}
+		if (ImGui::IsItemHovered()) {
+			ImGui::SetTooltip("Offline only. Each match, loads the last bot used for this character and lets it play.\nThis replaces unsaved AI data in this slot.");
+		}
 		ImGui::PopID();
 		ImGui::PushID(2);
 		if (ImGui::Button("Record", buttonSize))
@@ -634,7 +666,7 @@ void MainWindow::DrawCBRAiSection() const
 		{
 			ImGui::SetTooltip("Records all the actions of player 2,\nwhich the AI will then learn from. \nLearned data is stored in slot 2. \nClick to turn on and again to turn off.");
 		}
-		if (!(*g_gameVals.pGameMode == GameMode_Versus)) {
+		{
 			if (ImGui::Button("Replaying", buttonSize))
 			{
 
@@ -649,7 +681,7 @@ void MainWindow::DrawCBRAiSection() const
 
 			if (ImGui::IsItemHovered())
 			{
-				ImGui::SetTooltip("Let the AI take control of player 1s character.\nYou need AI data stored in Slot 1 for this to work.\nClick to turn on and again to turn off.");
+				ImGui::SetTooltip("Let the AI take control of player 2s character.\nYou need AI data stored in Slot 2 for this to work.\nClick to turn on and again to turn off.");
 			}
 
 		}
@@ -696,6 +728,8 @@ void MainWindow::DrawCBRAiSection() const
 			g_interfaces.cbrInterface.getCbrData(1)->setPlayerName(g_interfaces.cbrInterface.playerName);
 			g_interfaces.cbrInterface.getCbrData(1)->setCharName(g_interfaces.player2.GetData()->char_abbr);
 			g_interfaces.cbrInterface.SaveCbrDataThreaded(*g_interfaces.cbrInterface.getCbrData(1), true);
+			g_interfaces.cbrInterface.rememberBot(1, g_interfaces.player2.GetData()->char_abbr,
+				g_interfaces.cbrInterface.makeFilenameCbr(g_interfaces.cbrInterface.playerName, g_interfaces.player2.GetData()->char_abbr));
 		}
 
 		if (ImGui::IsItemHovered())
@@ -720,7 +754,7 @@ void MainWindow::DrawCBRAiSection() const
 
 		ImGui::Columns(1);
 		ImGui::Separator();
-		if (!(*g_gameVals.pGameMode == GameMode_Versus)) {
+		{
 			if (ImGui::Button("Replaying Both"))
 			{
 
