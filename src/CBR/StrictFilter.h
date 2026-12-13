@@ -9,6 +9,11 @@
 namespace StrictFilter {
 	inline bool& enabled() { static bool value = false; return value; }
 
+	// Your own projectiles, traps or summons are active
+	inline bool usingProjectile(Metadata* m) {
+		return !m->getHelpers()[0].empty();
+	}
+
 	inline void apply(std::vector<CbrCase>& cases, const std::vector<int>& input) {
 		const int count = static_cast<int>(cases.size());
 		if (count == 0) { return; }
@@ -21,8 +26,8 @@ namespace StrictFilter {
 			int j = i;
 			int frames = 0;
 			while (j < count) {
-				bool idle = true;
-				for (int f = start(j); f <= cases[j].getEndIndex() && f < static_cast<int>(input.size()); ++f) {
+				bool idle = !usingProjectile(cases[j].getMetadata());
+				for (int f = start(j); idle && f <= cases[j].getEndIndex() && f < static_cast<int>(input.size()); ++f) {
 					if (input[f] != 5) { idle = false; break; }
 				}
 				if (!idle) { break; }
@@ -52,7 +57,8 @@ namespace StrictFilter {
 				// Look a second past the move so late hits and projectiles count
 				for (int k = i; k < count && start(k) <= start(j - 1) + 60; ++k) {
 					Metadata* m = cases[k].getMetadata();
-					if (m->getHit()[1] || m->getBlocking()[1]) { contact = true; break; }
+					// Projectile play is kept even when it misses
+					if (usingProjectile(m) || m->getHit()[1] || m->getBlocking()[1]) { contact = true; break; }
 				}
 				if (!contact) {
 					for (int k = i; k < j; ++k) { keep[k] = false; }
@@ -66,7 +72,9 @@ namespace StrictFilter {
 			if (!cases[hit].getMetadata()->getHit()[0] || cases[hit - 1].getMetadata()->getHit()[0]) { continue; }
 			for (int k = hit - 1; k >= 0 && start(k) >= start(hit) - 40; --k) {
 				Metadata* m = cases[k].getMetadata();
-				if (!m->getBlocking()[0] && !m->getHit()[0]) { keep[k] = false; }
+				bool zoning = usingProjectile(m) ||
+					(m->getAttack()[0] && std::abs(m->getPosX()[0] - m->getPosX()[1]) >= 460000);
+				if (!zoning && !m->getBlocking()[0] && !m->getHit()[0]) { keep[k] = false; }
 			}
 		}
 
