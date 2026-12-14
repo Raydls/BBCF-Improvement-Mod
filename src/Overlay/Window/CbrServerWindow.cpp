@@ -107,45 +107,23 @@ void CbrServerWindow::DrawImGuiSection()
 	ImGui::AlignTextToFramePadding();
 	ImGui::PushItemWidth(80);
 
-	ImGui::Text("Filtering Options:");
-	ImGui::Columns(5, "filter"); // 4-ways, with border
-	ImGui::Separator();
-	ImGui::Text("Uploader"); ImGui::NextColumn();
-	ImGui::Text("PlayerName"); ImGui::NextColumn();
-	ImGui::Text("Player character"); ImGui::NextColumn();
-	ImGui::Text("Opponent Character"); ImGui::NextColumn();
-	ImGui::Text("Replay Count"); ImGui::NextColumn();
-	ImGui::Separator();
-
-	ImGui::PushID(0);
-	ImGui::InputText("", uploader, IM_ARRAYSIZE(uploader));
-	ImGui::PopID();
-	ImGui::NextColumn();
-	ImGui::PushID(1);
-	ImGui::InputText("", playerName, IM_ARRAYSIZE(playerName));
-	ImGui::PopID();
-	ImGui::NextColumn();
-	ImGui::PushID(2);
 	if (g_interfaces.cbrInterface.windowLoadNr == 0 && !g_interfaces.player1.IsCharDataNullPtr()) {
 		strcpy(player_character, g_interfaces.player1.GetData()->char_abbr);
 	}
 	if (g_interfaces.cbrInterface.windowLoadNr == 1 && !g_interfaces.player2.IsCharDataNullPtr()) {
 		strcpy(player_character, g_interfaces.player2.GetData()->char_abbr);
 	}
-	ImGui::InputText("", player_character, IM_ARRAYSIZE(player_character));
-	ImGui::PopID();
-	ImGui::NextColumn();
-	ImGui::PushID(3);
-	ImGui::InputText("", opponent_character, IM_ARRAYSIZE(opponent_character));
-	ImGui::PopID();
-	ImGui::NextColumn();
-	ImGui::PushID(4);
-	ImGui::InputText("", replay_count_min, IM_ARRAYSIZE(replay_count_min));
-	ImGui::PopID();
-	ImGui::PushItemWidth(0);
-
-	ImGui::Columns(1);
-	ImGui::Separator();
+	if (ImGui::TreeNode("Filters")) {
+		ImGui::PushItemWidth(120);
+		ImGui::InputText("Uploader", uploader, IM_ARRAYSIZE(uploader));
+		ImGui::InputText("Player name", playerName, IM_ARRAYSIZE(playerName));
+		ImGui::InputText("Character", player_character, IM_ARRAYSIZE(player_character));
+		ImGui::InputText("Opponent", opponent_character, IM_ARRAYSIZE(opponent_character));
+		ImGui::InputText("Min replays", replay_count_min, IM_ARRAYSIZE(replay_count_min));
+		ImGui::PopItemWidth();
+		ImGui::TextDisabled("Press Update to apply");
+		ImGui::TreePop();
+	}
 	
 	auto j4 = threadDownloadCharData(false, "");
 	if (j4 != NULL) {
@@ -203,62 +181,45 @@ void CbrServerWindow::DrawImGuiSection()
 				}*/
 				//-----------------------------------------------------------
 				ImGui::Text("Server Data:");
-				ImGui::Columns(7, "Server"); // 4-ways, with border
-				ImGui::Separator();
-				ImGui::Text("Index"); ImGui::NextColumn();
-				ImGui::Text("Uploader"); ImGui::NextColumn();
-				ImGui::Text("Player Name"); ImGui::NextColumn();
-				ImGui::Text("Player Character"); ImGui::NextColumn();
-				ImGui::Text("Opponent Character"); ImGui::NextColumn();
-				ImGui::Text("Replay Count"); ImGui::NextColumn();
-				ImGui::Text("Actions"); ImGui::NextColumn();
-				//ImGui::Separator();
-
 				if (serverJsonData != NULL) {
 					for (int it = 0; it < serverJsonData.size(); ++it) {
-						ImGui::Separator();
-						std::string playerName = serverJsonData[it].at("player_name");
-						std::string playerId = serverJsonData[it].at("player_id");
-						std::string playerCharacter = serverJsonData[it].at("player_character");
-						std::string opponentCharacter = serverJsonData[it].at("opponent_character");
+						std::string botName = serverJsonData[it].at("player_name");
+						std::string botChar = serverJsonData[it].at("player_character");
+						std::string owner = serverJsonData[it].at("player_id");
+						std::string opponents = serverJsonData[it].at("opponent_character");
 						int replayCount = serverJsonData[it].at("replay_count");
-						static int selected = -1;
-						char label[32];
-						sprintf(label, "%03d", it);
-						if (ImGui::Selectable(label, selected == it, 0))
-							selected = it;
-						//bool hovered = ImGui::IsItemHovered();
-						ImGui::NextColumn();
-						ImGui::Text(playerId.c_str()); ImGui::NextColumn();
-						ImGui::Text(playerName.c_str()); ImGui::NextColumn();
-						ImGui::Text(playerCharacter.c_str()); ImGui::NextColumn();
-						ImGui::Text(opponentCharacter.c_str()); ImGui::NextColumn();
-						ImGui::Text(std::to_string(replayCount).c_str()); ImGui::NextColumn();
-						if (ImGui::Button((std::string("Download ") + std::to_string(it)).c_str())) {
-							std::string public_id = serverJsonData[it].at("public_id");
-							auto bufferJson = threadDownloadCharData(!isCbrServerActivityHappening(), public_id);
-							if (bufferJson != NULL) {
-								auto j4 = bufferJson;
-								std::string data = j4.at("data");
-								auto cbrData = ConvertCbrDataFromBase64(data);
-								bufferJson = NULL;
-								g_interfaces.cbrInterface.SaveCbrDataThreaded(cbrData, true);
-							}
-						};
-						if (serverJsonData[it].at("player_id") == g_interfaces.cbrInterface.playerID || g_interfaces.cbrInterface.playerID == "KDing") {
-							ImGui::SameLine();
-							ImGui::PushID(it);
-							if (ImGui::Button((std::string("Delete")).c_str())) {
+						std::string label = botChar + "  " + botName + "  (" + std::to_string(replayCount) + ")";
+						bool removed = false;
+						ImGui::PushID(1000 + it);
+						if (ImGui::TreeNode("bot", "%s", label.c_str())) {
+							ImGui::TextWrapped("Uploader: %s", owner.c_str());
+							ImGui::TextWrapped("Faced: %s", opponents.c_str());
+							if (ImGui::Button("Download")) {
 								std::string public_id = serverJsonData[it].at("public_id");
-								auto b = threadDeleteCharData(true, public_id);
-								serverJsonData.erase(serverJsonData.begin() + it);
-							}; ImGui::PopID();
+								auto bufferJson = threadDownloadCharData(!isCbrServerActivityHappening(), public_id);
+								if (bufferJson != NULL) {
+									std::string data = bufferJson.at("data");
+									auto cbrData = ConvertCbrDataFromBase64(data);
+									g_interfaces.cbrInterface.SaveCbrDataThreaded(cbrData, true);
+								}
+							}
+							if (owner == g_interfaces.cbrInterface.playerID || g_interfaces.cbrInterface.playerID == "KDing") {
+								ImGui::SameLine();
+								if (ImGui::Button("Delete")) {
+									std::string public_id = serverJsonData[it].at("public_id");
+									threadDeleteCharData(true, public_id);
+									removed = true;
+								}
+							}
+							ImGui::TreePop();
 						}
-						ImGui::NextColumn();
+						ImGui::PopID();
+						if (removed) {
+							serverJsonData.erase(serverJsonData.begin() + it);
+							break;
+						}
 					}
-					//ImGui::TreePop();
 				}
-				ImGui::Columns(1);
 				ImGui::Separator();
 			}
 		}
@@ -296,111 +257,76 @@ void CbrServerWindow::DrawImGuiSection()
 			ImGui::Text("Local Data:");
 			if (g_interfaces.cbrInterface.playerID == "") {
 				ImGui::SameLine();
-				ImGui::TextDisabled("Login to netplay mode to upload data: ");
+				ImGui::TextDisabled("(netplay login needed to upload)");
 			}
-			ImGui::Columns(7, "local"); // 4-ways, with border
 			ImGui::Separator();
-			ImGui::Text("Index"); ImGui::NextColumn();
-			ImGui::Text("Uploader"); ImGui::NextColumn();
-			ImGui::Text("Player Name"); ImGui::NextColumn();
-			ImGui::Text("Player Character"); ImGui::NextColumn();
-			ImGui::Text("Opponent Character"); ImGui::NextColumn();
-			ImGui::Text("Replay Count"); ImGui::NextColumn();
-			ImGui::Text("Actions"); ImGui::NextColumn();
-			//ImGui::Separator();
 			if (localJsonData != NULL) {
-
 				for (int it = 0; it < localJsonData.size(); ++it) {
-					ImGui::Separator();
-					std::string playerName = localJsonData[it].at("player_name");
-					std::string playerId = localJsonData[it].at("player_id");
-					std::string playerCharacter = localJsonData[it].at("player_character");
-					std::string opponentCharacter = localJsonData[it].at("opponent_character");
+					std::string botName = localJsonData[it].at("player_name");
+					std::string botChar = localJsonData[it].at("player_character");
+					std::string opponents = localJsonData[it].at("opponent_character");
+					std::string path = localJsonData[it].at("path");
 					int replayCount = localJsonData[it].at("replay_count");
-					static int selected = -1;
-					char label[32];
-					sprintf(label, "%03d", it);
-					if (ImGui::Selectable(label, selected == it, 0))
-						selected = it;
-					//bool hovered = ImGui::IsItemHovered();
-					ImGui::NextColumn();
-					ImGui::Text(playerId.c_str()); ImGui::NextColumn();
-					ImGui::Text(playerName.c_str()); ImGui::NextColumn();
-					ImGui::Text(playerCharacter.c_str()); ImGui::NextColumn();
-					ImGui::Text(opponentCharacter.c_str()); ImGui::NextColumn();
-					ImGui::Text(std::to_string(replayCount).c_str()); ImGui::NextColumn();
+					std::string label = botChar + "  " + botName + "  (" + std::to_string(replayCount) + ")";
+					if (mergePicks.count(path) != 0) { label += "  [merge]"; }
+
+					bool removed = false;
 					ImGui::PushID(it);
-					if (g_interfaces.cbrInterface.playerID != "") {
-						if (ImGui::Button(("Upload" ))) {
-							std::string path = localJsonData[it].at("path");
-							//'{ "player_id": "player_id", "player_name": "player_name", "player_character": "player_character", "opponent_character": "opponent_character", "replay_count": 42, "data": "aGVsbG8gd29ybGQK" }'
-							g_interfaces.cbrInterface.EndCbrActivities();
-							g_interfaces.cbrInterface.LoadAndUploadDataThreaded(path, true);
-							//auto test = g_interfaces.cbrInterface.LoadCbrDataNoThread(path);
-							//auto j2 = convertCBRtoJson(test, g_interfaces.cbrInterface.playerID);
-							//threadUploadCharData(j2);
-						}; ImGui::SameLine();
-					}
-
-					
-					if (ImGui::Button((std::string("Delete ").c_str()))) {
-						std::string path = localJsonData[it].at("path");
-						auto b = remove(path.c_str()) != -1;
-						remove((path + ".bak").c_str());
-						remove((path + ".profile").c_str());
-						mergePicks.erase(path);
-						auto filenameMeta = metaDataFilepathRename(path);
-						remove(filenameMeta.c_str());
-						if (b) {
-							localJsonData.erase(localJsonData.begin() + it);
-						}
-
-					}; 
-					ImGui::SameLine();
-					std::string botPath = localJsonData[it].at("path");
-					ShowFileProfile(botPath);
-					ImGui::SameLine();
-					bool picked = mergePicks.count(botPath) != 0;
-					if (ImGui::Checkbox("Merge", &picked)) {
-						if (!picked) { mergePicks.erase(botPath); }
-						else if (mergePicks.size() < 2) { mergePicks.insert(botPath); }
-					}
+					// The most used action stays on the bot's own line
 					if (g_interfaces.cbrInterface.windowLoadNr >= 0) {
-						
-						if (ImGui::Button(("Load"))) {
-							if (g_interfaces.cbrInterface.windowLoadNr == 0) {
-								g_interfaces.cbrInterface.LoadCbrData(localJsonData[it].at("path"),true, 0);
-							}
-							if (g_interfaces.cbrInterface.windowLoadNr == 1) {
-								g_interfaces.cbrInterface.LoadCbrData(localJsonData[it].at("path"), true, 1);
-							}
-							Close();
-						}ImGui::SameLine();
-						if (ImGui::Button(("Load+Merge"))) {
-							if (g_interfaces.cbrInterface.windowLoadNr == 0) {
-								g_interfaces.cbrInterface.MergeCbrDataThreaded(localJsonData[it].at("path"), true, 0);
-							}
-							if (g_interfaces.cbrInterface.windowLoadNr == 1) {
-								g_interfaces.cbrInterface.MergeCbrDataThreaded(localJsonData[it].at("path"), true, 1);
-							}
+						if (ImGui::Button("Load")) {
+							g_interfaces.cbrInterface.LoadCbrData(path, true, g_interfaces.cbrInterface.windowLoadNr);
 							Close();
 						}
+						ImGui::SameLine();
 					}
-
-					/*if (ImGui::Button((std::string("Base64Test").c_str()))) {
-						g_interfaces.cbrInterface.EndCbrActivities();
-						std::string path = localJsonData[it].at("path");
-						auto test = g_interfaces.cbrInterface.LoadCbrData(path);
-						auto testStr = ConvertCbrDataToBase64(test);
-						ConvertCbrDataFromBase64(testStr);
-					};*/
-					
+					if (ImGui::TreeNode("bot", "%s", label.c_str())) {
+						ImGui::TextWrapped("Faced: %s", opponents.c_str());
+						ShowFileProfile(path);
+						ImGui::SameLine();
+						bool picked = mergePicks.count(path) != 0;
+						if (ImGui::Checkbox("Merge", &picked)) {
+							if (!picked) { mergePicks.erase(path); }
+							else if (mergePicks.size() < 2) { mergePicks.insert(path); }
+						}
+						if (g_interfaces.cbrInterface.windowLoadNr >= 0) {
+							if (ImGui::Button("Load+Merge")) {
+								g_interfaces.cbrInterface.MergeCbrDataThreaded(path, true, g_interfaces.cbrInterface.windowLoadNr);
+								Close();
+							}
+							ImGui::SameLine();
+						}
+						if (g_interfaces.cbrInterface.playerID != "") {
+							if (ImGui::Button("Upload")) {
+								g_interfaces.cbrInterface.EndCbrActivities();
+								g_interfaces.cbrInterface.LoadAndUploadDataThreaded(path, true);
+							}
+							ImGui::SameLine();
+						}
+						if (ImGui::Button("Delete")) { ImGui::OpenPopup("confirm_delete_bot"); }
+						if (ImGui::BeginPopup("confirm_delete_bot")) {
+							ImGui::Text("Delete this bot?");
+							if (ImGui::Button("Yes, delete")) {
+								if (remove(path.c_str()) == 0) {
+									remove(metaDataFilepathRename(path).c_str());
+									remove((path + ".bak").c_str());
+									remove((path + ".profile").c_str());
+									mergePicks.erase(path);
+									removed = true;
+								}
+								ImGui::CloseCurrentPopup();
+							}
+							ImGui::EndPopup();
+						}
+						ImGui::TreePop();
+					}
 					ImGui::PopID();
-					ImGui::NextColumn();
+					if (removed) {
+						localJsonData.erase(localJsonData.begin() + it);
+						break;
+					}
 				}
-				//ImGui::TreePop();
 			}
-			ImGui::Columns(1);
 			ImGui::Separator();
 
 			if (mergePicks.size() == 2) {
@@ -422,7 +348,7 @@ void CbrServerWindow::DrawImGuiSection()
 				}
 			}
 			else {
-				ImGui::TextDisabled("Tick Merge on two bots of the same character to combine them.");
+				ImGui::TextWrapped("To combine two bots, open each and tick Merge.");
 			}
 		}
 

@@ -74,11 +74,11 @@ Open **Bot profile** under a side and pick a custom **Palette** and **Guard %**;
 
 **Guard %** is how often the bot blocks a close attack. It guards high against air attacks and low otherwise, so ground overheads and throws still work on it. Projectiles rely on its recorded data.
 
-In the bot files window, **Profile** edits the same settings for any bot without loading it.
+In the bot files window, open a bot's line and press **Profile** to edit the same settings without loading it.
 
 ## Merging bots
 
-In the bot files window, tick **Merge** on two bots of the same character, type a new name and press **Merge into new bot**. It keeps the half of each bot's replays with the best hit record. The originals aren't changed.
+In the bot files window, open two bots of the same character, tick **Merge** on both, type a new name and press **Merge into new bot**. It keeps the half of each bot's replays with the best hit record. The originals aren't changed.
 
 ## Better data
 

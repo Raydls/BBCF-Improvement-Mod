@@ -126,6 +126,7 @@ public:
 	// Offline auto replay (Versus and Training)
 	bool autoReplay[2] = { false, false };
 	bool autoReplayApplied[2] = { false, false };
+	bool autoReplayConfirmed[2] = { false, false };
 	std::map<std::string, std::string> rememberedBots; // slot + character -> file
 	bool autoReplayLoaded = false;
 	int personality[2] = { 0, 0 };

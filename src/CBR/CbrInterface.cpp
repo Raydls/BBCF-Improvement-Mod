@@ -2128,7 +2128,6 @@ void CbrInterface::applyProfiles() {
 		}
 		return;
 	}
-	if (!g_gameVals.pMatchState || *g_gameVals.pMatchState != MatchState_Fight) { return; }
 	for (int slot = 0; slot < 2; ++slot) {
 		if (!profilePending[slot]) { continue; }
 		auto& player = slot == 0 ? g_interfaces.player1 : g_interfaces.player2;
@@ -2140,7 +2139,13 @@ void CbrInterface::applyProfiles() {
 		personality[slot] = 0;
 		// Another character was picked for this side
 		if (botCharacter[slot] != player.GetData()->char_abbr) {
-			botFile[slot] = "";
+			// Early in loading this can be stale, so only give up once the round starts
+			if (g_gameVals.pMatchState && *g_gameVals.pMatchState == MatchState_Fight) {
+				botFile[slot] = "";
+			}
+			else {
+				profilePending[slot] = true;
+			}
 			continue;
 		}
 
@@ -2175,18 +2180,34 @@ std::vector<std::string> CbrInterface::updateAutoReplay() {
 	if (!isInMatch() || !(*g_gameVals.pGameMode == GameMode_Versus || *g_gameVals.pGameMode == GameMode_Training)) {
 		autoReplayApplied[0] = false;
 		autoReplayApplied[1] = false;
+		autoReplayConfirmed[0] = false;
+		autoReplayConfirmed[1] = false;
 		return messages;
 	}
-	// During loading and intros the players aren't fully set up yet
-	if (!g_gameVals.pMatchState || *g_gameVals.pMatchState != MatchState_Fight) {
+	if (g_interfaces.player1.IsCharDataNullPtr() || g_interfaces.player2.IsCharDataNullPtr()
+		|| !g_interfaces.player1.GetData()->char_abbr[0] || !g_interfaces.player2.GetData()->char_abbr[0]) {
 		return messages;
 	}
-	if (g_interfaces.player1.IsCharDataNullPtr() || g_interfaces.player2.IsCharDataNullPtr()) {
-		return messages;
-	}
+	bool fighting = g_gameVals.pMatchState && *g_gameVals.pMatchState == MatchState_Fight;
 
 	for (int slot = 0; slot < 2; ++slot) {
-		if (!autoReplay[slot] || autoReplayApplied[slot]) { continue; }
+		if (!autoReplay[slot]) { continue; }
+		if (autoReplayApplied[slot]) {
+			// Round start: hand control to the bot again. Nothing is read from disk
+			// unless the early load got the wrong character.
+			if (fighting && !autoReplayConfirmed[slot]) {
+				autoReplayConfirmed[slot] = true;
+				auto& current = slot == 0 ? g_interfaces.player1 : g_interfaces.player2;
+				if (botCharacter[slot] != current.GetData()->char_abbr) {
+					autoReplayApplied[slot] = false;
+				}
+				else if (getCbrData(slot)->getReplayCount() > 0) {
+					getCbrData(slot)->resetCbr();
+					(slot == 0 ? Replaying : ReplayingP2) = true;
+				}
+			}
+			if (autoReplayApplied[slot]) { continue; }
+		}
 		autoReplayApplied[slot] = true;
 
 		auto& player = slot == 0 ? g_interfaces.player1 : g_interfaces.player2;
