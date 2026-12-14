@@ -6,6 +6,9 @@
 - Merge two bots of the same character, keeping the best half of each one's replays.
 - Edit a bot's palette, style and sliders from the bot files window.
 
+### Changed
+- The bot files window is a compact list that fits small screens.
+
 ### Fixed
 - Bots finish dashes and other commands instead of breaking off halfway.
 - Bots follow through on recorded combos once a hit lands.
