@@ -2,6 +2,7 @@
 
 ## v1.400
 ### Added
+- Bot stats: round and match win rate, hits, blocks and whiffs, compared with Self-learn on and off.
 - Self-learn: a bot rates its own moves from how they turn out and favors what works. Each bot learns separately and can be reset.
 
 ## v1.300

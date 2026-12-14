@@ -2005,6 +2005,7 @@ void CbrInterface::applyPersonality() {
 		bool shared = slot == 1 && learn[0] && botFile[0] == botFile[1];
 		learner.enabled = offline && learn[slot] && !shared && learner.path == botFile[slot];
 		learner.variety = variety[slot];
+		learner.readOnly = shared;
 		// Save now and then during long sessions, and when the match ends
 		if (learner.dirty && (!offline || learner.frame - learner.lastSave > 900)) {
 			learner.save();
@@ -2129,6 +2130,7 @@ bool CbrInterface::mergeBestHalves(const std::string& first, const std::string& 
 		writeBotProfile(target, readBotProfile(first));
 		// A merged bot learns from scratch
 		std::remove((target + ".learn").c_str());
+		std::remove((target + ".stats").c_str());
 		std::lock_guard<std::mutex> lock(fileMutex);
 		fileMessages.push_back("Merged bot saved.");
 		return true;
@@ -2193,6 +2195,54 @@ void CbrInterface::applyProfiles() {
 				paletteChanged[slot] = false;
 			}
 		}
+	}
+}
+
+void CbrInterface::trackResults() {
+	if (!g_gameVals.pMatchState || !g_gameVals.pGameMode || !g_gameVals.pGameState) { return; }
+	int state = *g_gameVals.pMatchState;
+	int previous = lastMatchState;
+	lastMatchState = state;
+
+	bool versus = *g_gameVals.pGameMode == GameMode_Versus;
+	bool botPlaying[2] = { Replaying, ReplayingP2 };
+
+	// A round was just decided
+	if (versus && isInMatch() && previous == MatchState_Fight
+		&& (state == MatchState_FinishSign || state == MatchState_WinLoseSign)
+		&& !g_interfaces.player1.IsCharDataNullPtr() && !g_interfaces.player2.IsCharDataNullPtr()) {
+		int hp[2] = { g_interfaces.player1.GetData()->currentHP, g_interfaces.player2.GetData()->currentHP };
+		if (hp[0] != hp[1]) {
+			int winner = hp[0] > hp[1] ? 0 : 1;
+			++roundsWon[winner];
+			for (int slot = 0; slot < 2; ++slot) {
+				if (!botPlaying[slot]) { continue; }
+				Learner& learner = getCbrData(slot)->learner;
+				learner.stats.addRound(learner.enabled, slot == winner);
+				learner.dirty = true;
+				learner.save();
+			}
+		}
+	}
+
+	// The match is over, or was left after someone had already taken two rounds
+	bool left = !isInMatch();
+	bool finished = (state == MatchState_VictoryScreen && previous != MatchState_VictoryScreen)
+		|| (left && (roundsWon[0] >= 2 || roundsWon[1] >= 2));
+	if (finished && roundsWon[0] != roundsWon[1]) {
+		int winner = roundsWon[0] > roundsWon[1] ? 0 : 1;
+		for (int slot = 0; slot < 2; ++slot) {
+			if (!botPlaying[slot]) { continue; }
+			Learner& learner = getCbrData(slot)->learner;
+			BotStats::Record& record = learner.stats.record[learner.enabled];
+			(slot == winner ? record.matchesWon : record.matchesLost)++;
+			learner.dirty = true;
+			learner.save();
+		}
+	}
+	if (finished || left) {
+		roundsWon[0] = 0;
+		roundsWon[1] = 0;
 	}
 }
 

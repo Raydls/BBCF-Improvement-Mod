@@ -7,10 +7,77 @@
 #include <fstream>
 #include <string>
 #include <unordered_map>
+#include <vector>
 #include "Metadata.h"
 #include "CbrReplayFile.h"
 
+// Results of a bot's fights, kept separately for Self-learn off [0] and on [1]
+struct BotStats {
+	struct Record {
+		int roundsWon = 0, roundsLost = 0, matchesWon = 0, matchesLost = 0;
+		int hits = 0, taken = 0, blocks = 0, whiffs = 0;
+	};
+	Record record[2];
+	std::string recent; // latest rounds, W or L
+
+	void addRound(bool learning, bool won) {
+		(won ? record[learning].roundsWon : record[learning].roundsLost)++;
+		recent += won ? 'W' : 'L';
+		if (recent.size() > 20) { recent.erase(0, recent.size() - 20); }
+	}
+
+	static std::string ratio(const char* label, int won, int lost) {
+		char text[64];
+		int total = won + lost;
+		std::snprintf(text, sizeof(text), "%s %d-%d (%d%%)", label, won, lost, total ? won * 100 / total : 0);
+		return text;
+	}
+
+	std::vector<std::string> lines() const {
+		std::vector<std::string> out;
+		for (int on = 1; on >= 0; --on) {
+			const Record& r = record[on];
+			if (r.roundsWon + r.roundsLost + r.hits + r.taken + r.blocks + r.whiffs == 0) { continue; }
+			out.push_back(on ? "Self-learn ON" : "Self-learn OFF");
+			out.push_back(ratio("  Rounds", r.roundsWon, r.roundsLost));
+			out.push_back(ratio("  Matches", r.matchesWon, r.matchesLost));
+			out.push_back(ratio("  Hits / taken", r.hits, r.taken));
+			int attacks = r.blocks + r.taken;
+			out.push_back("  Blocks " + std::to_string(r.blocks) + " (" + std::to_string(attacks ? r.blocks * 100 / attacks : 0) + "% of attacks)");
+			out.push_back("  Whiffs " + std::to_string(r.whiffs));
+		}
+		if (!recent.empty()) {
+			int won = 0;
+			for (char c : recent) { won += c == 'W'; }
+			out.push_back("Last " + std::to_string(recent.size()) + " rounds: " + std::to_string(won * 100 / static_cast<int>(recent.size())) + "% won");
+		}
+		if (out.empty()) { out.push_back("No fights recorded yet"); }
+		return out;
+	}
+
+	void load(const std::string& botPath) {
+		*this = BotStats();
+		std::ifstream in(botPath + ".stats");
+		for (Record& r : record) {
+			in >> r.roundsWon >> r.roundsLost >> r.matchesWon >> r.matchesLost >> r.hits >> r.taken >> r.blocks >> r.whiffs;
+		}
+		if (!in) { *this = BotStats(); return; }
+		in >> recent;
+	}
+
+	void save(const std::string& botPath) const {
+		std::ofstream out(botPath + ".stats");
+		for (const Record& r : record) {
+			out << r.roundsWon << ' ' << r.roundsLost << ' ' << r.matchesWon << ' ' << r.matchesLost << ' '
+				<< r.hits << ' ' << r.taken << ' ' << r.blocks << ' ' << r.whiffs << '\n';
+		}
+		out << recent << '\n';
+	}
+};
+
 struct Learner {
+	BotStats stats;
+	bool readOnly = false; // the other side owns this bot's files
 	std::unordered_map<unsigned long long, float> scores; // -1 bad to 1 good
 	std::deque<std::pair<unsigned long long, long>> recent;
 	std::string path;
@@ -65,9 +132,8 @@ struct Learner {
 
 	// Call once per frame. aggression above 1 values landing hits, below 1 values safety.
 	void step(Metadata* now, float aggression, CbrReplayFile* replay, int caseIndex) {
-		if (!enabled) { return; }
 		++frame;
-		if (replay && caseIndex >= 0 && caseIndex < replay->getCaseBaseLength()) {
+		if (enabled && replay && caseIndex >= 0 && caseIndex < replay->getCaseBaseLength()) {
 			unsigned long long k = key(*replay, caseIndex);
 			if (k != lastKey) {
 				lastKey = k;
@@ -81,11 +147,12 @@ struct Learner {
 
 		if (attacking && !wasAttacking) { touched = false; }
 		if (oppHit || oppBlock) { touched = true; }
-		if (oppHit && !wasOppHit) { ++wins; reward(clamp(aggression)); }
-		if (hit && !wasHit) { ++losses; reward(clamp(-1 / aggression)); }
+		BotStats::Record& record = stats.record[enabled];
+		if (oppHit && !wasOppHit) { ++record.hits; dirty = true; if (enabled) { ++wins; reward(clamp(aggression)); } }
+		if (hit && !wasHit) { ++record.taken; dirty = true; if (enabled) { ++losses; reward(clamp(-1 / aggression)); } }
 		if (oppBlock && !wasOppBlock) { reward(0.2f * aggression); }
-		if (block && !wasBlock) { reward(-0.1f); }
-		if (!attacking && wasAttacking && !touched) { reward(-0.3f); } // whiff
+		if (block && !wasBlock) { ++record.blocks; dirty = true; reward(-0.1f); }
+		if (!attacking && wasAttacking && !touched) { ++record.whiffs; dirty = true; reward(-0.3f); }
 
 		wasOppHit = oppHit; wasHit = hit; wasOppBlock = oppBlock; wasBlock = block;
 		wasAttacking = attacking;
@@ -94,7 +161,8 @@ struct Learner {
 	static float clamp(float v) { return v > 1 ? 1 : (v < -1 ? -1 : v); }
 
 	void save() {
-		if (!dirty || path.empty()) { return; }
+		if (!dirty || path.empty() || readOnly) { return; }
+		stats.save(path);
 		std::string temp = path + ".learn.tmp", target = path + ".learn";
 		{
 			std::ofstream out(temp);
@@ -111,6 +179,8 @@ struct Learner {
 	void load(const std::string& botPath) {
 		save();
 		path = botPath;
+		stats.load(path);
+		dirty = false;
 		scores.clear();
 		wins = losses = 0;
 		forgetRecent();
@@ -125,7 +195,7 @@ struct Learner {
 		scores.clear();
 		wins = losses = 0;
 		forgetRecent();
-		dirty = false;
+		dirty = true; // keeps any stats not yet saved
 		if (!path.empty()) { std::remove((path + ".learn").c_str()); }
 	}
 };

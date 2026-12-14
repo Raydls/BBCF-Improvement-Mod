@@ -103,6 +103,24 @@ namespace {
 					ImGui::EndPopup();
 				}
 			}
+			if (ImGui::TreeNode("Stats")) {
+				Learner& learner = cbr.getCbrData(slot)->learner;
+				for (const auto& line : learner.stats.lines()) {
+					ImGui::TextUnformatted(line.c_str());
+				}
+				ImGui::TextDisabled("Rounds and matches count in Versus only");
+				if (ImGui::Button("Reset stats")) { ImGui::OpenPopup("confirm_stats"); }
+				if (ImGui::BeginPopup("confirm_stats")) {
+					if (ImGui::Button("Yes, clear them")) {
+						learner.stats = BotStats();
+						learner.dirty = true;
+						learner.save();
+						ImGui::CloseCurrentPopup();
+					}
+					ImGui::EndPopup();
+				}
+				ImGui::TreePop();
+			}
 			if (cbr.botFile[slot].empty()) {
 				ImGui::TextDisabled("Load or save a bot first");
 			}

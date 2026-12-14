@@ -76,6 +76,14 @@ namespace {
 		changed |= ImGui::SliderInt("Variety %", &profile.variety, 5, 50);
 		ImGui::PopItemWidth();
 		ImGui::TextDisabled("Saved automatically");
+		if (ImGui::TreeNode("Stats")) {
+			BotStats stats;
+			stats.load(path);
+			for (const auto& line : stats.lines()) {
+				ImGui::TextUnformatted(line.c_str());
+			}
+			ImGui::TreePop();
+		}
 
 		if (changed) {
 			writeBotProfile(path, profile);
@@ -318,6 +326,7 @@ void CbrServerWindow::DrawImGuiSection()
 									remove((path + ".bak").c_str());
 									remove((path + ".profile").c_str());
 									remove((path + ".learn").c_str());
+									remove((path + ".stats").c_str());
 									mergePicks.erase(path);
 									removed = true;
 								}

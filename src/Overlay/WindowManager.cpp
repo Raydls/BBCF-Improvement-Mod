@@ -337,6 +337,7 @@ void WindowManager::CbrUIManagement() {
 		g_notificationBar->AddNotification("%s", message.c_str());
 	}
 
+	g_interfaces.cbrInterface.trackResults();
 	g_interfaces.cbrInterface.applyPersonality();
 
 	int stateVal = stateChange(*g_gameVals.pGameState);

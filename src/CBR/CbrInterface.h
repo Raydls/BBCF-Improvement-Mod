@@ -133,6 +133,10 @@ public:
 	bool autoReplayLoaded = false;
 	int personality[2] = { 0, 0 };
 	void applyPersonality();
+	// Round and match results for the bot stats
+	void trackResults();
+	int lastMatchState = 0;
+	int roundsWon[2] = { 0, 0 };
 	// Per bot profile (palette, style, guard), stored next to the bot file
 	std::string botFile[2];
 	bool profilePending[2] = { false, false };

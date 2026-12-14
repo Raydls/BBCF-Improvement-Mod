@@ -90,6 +90,10 @@ Turn on **Self-learn** in a bot's profile. While it's replaying, in bot vs bot o
 - For long sessions, use **Training** with **Replaying Both**. Give each side its own bot file.
 - **Reset learning** forgets the ratings. Your bot file is never changed.
 
+## Bot stats
+
+Open **Stats** in a bot's profile to see rounds and matches won, hits landed and taken, blocks, whiffs and the last 20 rounds. Results with Self-learn on and off are listed separately. Stats count while the bot is replaying; rounds and matches count in Versus only.
+
 ## Better data
 
 - **Strict Recording** (in the menu outside a match) skips idling over 4 seconds, close attacks that touch nothing, and what you did just before getting hit. Projectile, trap and summon play is kept, as are long range attacks. It only affects new recordings.
