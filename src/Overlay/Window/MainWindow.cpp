@@ -77,6 +77,32 @@ namespace {
 				ImGui::SetTooltip("Higher means less walking back and waiting. Applies to the Normal and Aggressive styles.");
 			}
 			ImGui::PopItemWidth();
+			bool learning = cbr.learn[slot] != 0;
+			if (ImGui::Checkbox("Self-learn", &learning)) {
+				cbr.learn[slot] = learning;
+				cbr.saveProfile(slot);
+			}
+			if (ImGui::IsItemHovered()) {
+				ImGui::SetTooltip("While replaying, the bot rates its moves and favors what works.");
+			}
+			if (learning) {
+				Learner& learner = cbr.getCbrData(slot)->learner;
+				ImGui::PushItemWidth(130);
+				if (ImGui::SliderInt("Variety %", &cbr.variety[slot], 5, 50)) {
+					cbr.saveProfile(slot);
+				}
+				ImGui::PopItemWidth();
+				ImGui::Text("Hits %d / taken %d", learner.wins, learner.losses);
+				ImGui::Text("Moves rated: %d", static_cast<int>(learner.scores.size()));
+				if (ImGui::Button("Reset learning")) { ImGui::OpenPopup("confirm_reset"); }
+				if (ImGui::BeginPopup("confirm_reset")) {
+					if (ImGui::Button("Yes, forget it")) {
+						learner.reset();
+						ImGui::CloseCurrentPopup();
+					}
+					ImGui::EndPopup();
+				}
+			}
 			if (cbr.botFile[slot].empty()) {
 				ImGui::TextDisabled("Load or save a bot first");
 			}

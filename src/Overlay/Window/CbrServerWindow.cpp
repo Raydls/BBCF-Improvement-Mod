@@ -68,6 +68,12 @@ namespace {
 		changed |= ImGui::Combo("Style", &profile.style, Personality::comboItems);
 		changed |= ImGui::SliderInt("Guard %", &profile.guard, 0, 100);
 		changed |= ImGui::SliderInt("Proactive %", &profile.drive, 0, 100);
+		bool learning = profile.learn != 0;
+		if (ImGui::Checkbox("Self-learn", &learning)) {
+			profile.learn = learning;
+			changed = true;
+		}
+		changed |= ImGui::SliderInt("Variety %", &profile.variety, 5, 50);
 		ImGui::PopItemWidth();
 		ImGui::TextDisabled("Saved automatically");
 
@@ -311,6 +317,7 @@ void CbrServerWindow::DrawImGuiSection()
 									remove(metaDataFilepathRename(path).c_str());
 									remove((path + ".bak").c_str());
 									remove((path + ".profile").c_str());
+									remove((path + ".learn").c_str());
 									mergePicks.erase(path);
 									removed = true;
 								}

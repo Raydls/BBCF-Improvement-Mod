@@ -80,6 +80,16 @@ In the bot files window, open a bot's line and press **Profile** to edit the sam
 
 In the bot files window, open two bots of the same character, tick **Merge** on both, type a new name and press **Merge into new bot**. It keeps the half of each bot's replays with the best hit record. The originals aren't changed.
 
+## Self-learning
+
+Turn on **Self-learn** in a bot's profile. While it's replaying, in bot vs bot or against you, moves that land get picked more and moves that get hit or whiff get picked less.
+
+- It only chooses from the bot's own recordings.
+- **Variety %** is how often it tries something regardless of rating. Higher is less predictable.
+- **Aggressive** bots value landing hits more. **Careful** and **Defense** bots value not getting hit.
+- For long sessions, use **Training** with **Replaying Both**. Give each side its own bot file.
+- **Reset learning** forgets the ratings. Your bot file is never changed.
+
 ## Better data
 
 - **Strict Recording** (in the menu outside a match) skips idling over 4 seconds, close attacks that touch nothing, and what you did just before getting hit. Projectile, trap and summon play is kept, as are long range attacks. It only affects new recordings.

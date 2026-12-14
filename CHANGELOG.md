@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.400
+### Added
+- Self-learn: a bot rates its own moves from how they turn out and favors what works. Each bot learns separately and can be reset.
+
 ## v1.300
 ### Added
 - Proactive %: per bot, makes it walk back and wait less.

@@ -19,6 +19,8 @@ struct BotProfile {
 	int style = 0;
 	int guard = 0;
 	int drive = 50;
+	int learn = 0;
+	int variety = 10;
 };
 BotProfile readBotProfile(const std::string& botPath);
 void writeBotProfile(const std::string& botPath, const BotProfile& profile);
@@ -136,6 +138,8 @@ public:
 	bool profilePending[2] = { false, false };
 	int guard[2] = { 0, 0 };
 	int drive[2] = { 50, 50 };
+	int learn[2] = { 0, 0 };
+	int variety[2] = { 10, 10 };
 	std::string botPalette[2];
 	std::string botCharacter[2];
 	bool paletteChanged[2] = { false, false };

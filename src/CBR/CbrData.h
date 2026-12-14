@@ -9,6 +9,7 @@
 #include "ComparisonFunction.h"
 #include "CbrSearchTree.h"
 #include "Personality.h"
+#include "Learning.h"
 
 class CbrData {
 private:
@@ -50,6 +51,7 @@ public:
     // How much the bot avoids passive play, 0 to 100
     int drive = 0;
     int backFrames = 0;
+    Learner learner; // ratings are saved beside the bot file, not inside it
     bool guardRolled = false;
     costWeights costs;
     std::array<float, 200> curCosts;
