@@ -1,5 +1,6 @@
 #include <set>
 #include "CBR/StrictFilter.h"
+#include "CBR/ReplayStats.h"
 #include "MainWindow.h"
 
 //#include "CBR/CharacterStorage.h"
@@ -107,7 +108,7 @@ namespace {
 			if (ImGui::Checkbox("Combo routes", &routes)) {
 				cbr.comboRoutes[slot] = routes;
 				cbr.saveProfile(slot);
-				cbr.profilePending[slot] = true;
+				cbr.profilePending[slot] = !cbr.botFile[slot].empty();
 			}
 			if (ImGui::IsItemHovered()) {
 				ImGui::SetTooltip("When a starter hits, the bot enters the rest of a route from CBRsave\\Combos.");
@@ -154,25 +155,28 @@ namespace {
 			auto* files = cbr.getCbrData(slot)->getReplayFiles();
 			const int count = static_cast<int>(files->size());
 			std::vector<int> weak;
+			int best = -1;
+			float bestQuality = -2;
+
+			// A different bot or list: old ticks would point at the wrong replays
+			static std::string selectedBot[2];
+			static int selectedCount[2] = { 0, 0 };
+			if (selectedBot[slot] != cbr.botFile[slot] || selectedCount[slot] != count) {
+				selected[slot].clear();
+				selectedBot[slot] = cbr.botFile[slot];
+				selectedCount[slot] = count;
+			}
 
 			ImGui::BeginChild("list", ImVec2(0, 150), true);
 			for (int i = 0; i < count; ++i) {
 				auto& replay = (*files)[i];
-				auto* cases = replay.getCaseBase();
-				int landed = 0, taken = 0, frames = 0;
-				for (int k = 0; k < static_cast<int>(cases->size()); ++k) {
-					frames = (*cases)[k].getEndIndex();
-					if (k == 0) { continue; }
-					auto now = (*cases)[k].getMetadata()->getHit();
-					auto before = (*cases)[k - 1].getMetadata()->getHit();
-					if (now[1] && !before[1]) { ++landed; }
-					if (now[0] && !before[0]) { ++taken; }
-				}
-				if (taken > landed) { weak.push_back(i); }
+				ReplayStats stats = ReplayStats::of(replay, &cbr.getCbrData(slot)->learner);
+				if (stats.weak()) { weak.push_back(i); }
+				if (stats.quality() > bestQuality) { bestQuality = stats.quality(); best = i; }
 
-				char label[128];
-				snprintf(label, sizeof(label), "#%d vs %s  %ds  hit %d / got hit %d",
-					i + 1, replay.getCharNames()[1].c_str(), frames / 60, landed, taken);
+				char label[160];
+				snprintf(label, sizeof(label), "#%d %s vs %s  hit %d taken %d block %d whiff %d",
+					i + 1, stats.grade(), replay.getCharNames()[1].c_str(), stats.hits, stats.taken, stats.blocks, stats.whiffs);
 				bool marked = selected[slot].count(i) != 0;
 				if (ImGui::Selectable(label, marked)) {
 					if (marked) { selected[slot].erase(i); }
@@ -183,6 +187,8 @@ namespace {
 
 			if (ImGui::Button("Select weak")) {
 				selected[slot] = std::set<int>(weak.begin(), weak.end());
+				// Always leave the bot something to play
+				if (static_cast<int>(weak.size()) == count) { selected[slot].erase(best); }
 			}
 			ImGui::SameLine();
 			if (ImGui::Button("Clear")) { selected[slot].clear(); }
@@ -203,7 +209,10 @@ namespace {
 				}
 				ImGui::EndPopup();
 			}
-			ImGui::TextDisabled("Press Save to keep the changes");
+			// Saves under the bot's own name, whatever is typed in Player Name
+			if (!cbr.botFile[slot].empty() && ImGui::Button("Save changes")) {
+				cbr.SaveCbrDataThreaded(*cbr.getCbrData(slot), true);
+			}
 			ImGui::TreePop();
 		}
 		ImGui::PopID();
@@ -810,6 +819,7 @@ void MainWindow::DrawCBRAiSection() const
 			g_interfaces.cbrInterface.botFile[0] = g_interfaces.cbrInterface.makeFilenameCbr(g_interfaces.cbrInterface.playerName, g_interfaces.player1.GetData()->char_abbr);
 			g_interfaces.cbrInterface.botCharacter[0] = g_interfaces.player1.GetData()->char_abbr;
 			g_interfaces.cbrInterface.saveProfile(0);
+			g_interfaces.cbrInterface.carryOver(0);
 			g_interfaces.cbrInterface.rememberBot(0, g_interfaces.player1.GetData()->char_abbr,
 				g_interfaces.cbrInterface.makeFilenameCbr(g_interfaces.cbrInterface.playerName, g_interfaces.player1.GetData()->char_abbr));
 		}
@@ -944,6 +954,7 @@ void MainWindow::DrawCBRAiSection() const
 			g_interfaces.cbrInterface.botFile[1] = g_interfaces.cbrInterface.makeFilenameCbr(g_interfaces.cbrInterface.playerName, g_interfaces.player2.GetData()->char_abbr);
 			g_interfaces.cbrInterface.botCharacter[1] = g_interfaces.player2.GetData()->char_abbr;
 			g_interfaces.cbrInterface.saveProfile(1);
+			g_interfaces.cbrInterface.carryOver(1);
 			g_interfaces.cbrInterface.rememberBot(1, g_interfaces.player2.GetData()->char_abbr,
 				g_interfaces.cbrInterface.makeFilenameCbr(g_interfaces.cbrInterface.playerName, g_interfaces.player2.GetData()->char_abbr));
 		}

@@ -109,7 +109,7 @@ Open **Stats** in a bot's profile to see rounds and matches won, hits landed and
 ## Better data
 
 - **Strict Recording** (in the menu outside a match) skips idling over 4 seconds, close attacks that touch nothing, and what you did just before getting hit. Projectile, trap and summon play is kept, as are long range attacks. It only affects new recordings.
-- **Manage replays** lists each recording. **Select weak** marks those where you got hit more than you hit. Delete them, then press **Save**.
+- **Manage replays** lists each recording. Each one is graded **good**, **okay** or **weak** from hits, hits taken, blocks, whiffs and self-learn ratings. Losing the round doesn't count. **Select weak** ticks the weak ones. Delete them, then press **Save changes**.
 
 ## Reversals (Training)
 

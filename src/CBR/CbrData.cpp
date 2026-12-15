@@ -84,6 +84,11 @@ void CbrData::deleteReplays(int start, int end) {
     if (start >= replayFiles.size()) { return; }
     if (end >= replayFiles.size()) { end = replayFiles.size() - 1; }
     replayFiles.erase(std::next(replayFiles.begin(), std::max(start,0)), std::next(replayFiles.begin(), std::min(end+1, (int)replayFiles.size())));
+    // The bot may have been playing one of these
+    activeReplay = -1;
+    activeCase = -1;
+    transitionWaiting = false;
+    combos.abort();
     // Indexing again keeps the index and the replays in step
     rebuildTree();
 }
@@ -398,6 +403,8 @@ void CbrData::resetCbr() {
     lastInput = 5;
     learner.forgetRecent();
     combos.abort();
+    backFrames = 0;
+    threatFrames = 0;
     // Random picks a new style each time the bot resets
     rolledStyle = Personality::Aggressive + std::rand() % 5;
 }

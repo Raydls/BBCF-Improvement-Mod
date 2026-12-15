@@ -2,7 +2,15 @@
 
 ## v1.500
 ### Added
+- Replays are graded good, okay or weak from hits, hits taken, blocks, whiffs and self-learn ratings. Select weak and Merge use the same grade.
+- Save changes button in Manage replays.
 - Combo routes: when a starter hits, the bot enters the rest of the route and learns the timing. Ragna comes with starting routes.
+
+### Fixed
+- Saving a bot under a new name turned off its learning and combo routes.
+- Ticking Combo routes before loading a bot reset its other settings.
+- Replay ticks carried over to another bot.
+- The same bot on both sides could overwrite its combo timings.
 
 ## v1.400
 ### Added

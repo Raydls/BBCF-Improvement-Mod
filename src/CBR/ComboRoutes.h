@@ -16,6 +16,7 @@ struct ComboRunner {
 	std::map<std::string, Tally> tallies; // route|step|delay
 	std::string path;
 	bool enabled = false, dirty = false;
+	bool readOnly = false; // the other side owns this bot's files
 	int attempts = 0, completed = 0;
 
 	// the combo in progress
@@ -160,7 +161,7 @@ struct ComboRunner {
 	}
 
 	void save() {
-		if (!dirty || path.empty()) { return; }
+		if (!dirty || path.empty() || readOnly) { return; }
 		std::ofstream out(path + ".combo");
 		out << attempts << ' ' << completed << '\n';
 		for (const auto& t : tallies) {

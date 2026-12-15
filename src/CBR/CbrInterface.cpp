@@ -17,6 +17,7 @@
 #include <Core/interfaces.h>
 #include <Game/gamestates.h>
 #include "StrictFilter.h"
+#include "ReplayStats.h"
 #include <algorithm>
 
 
@@ -2010,6 +2011,7 @@ void CbrInterface::applyPersonality() {
 
 		ComboRunner& combos = getCbrData(slot)->combos;
 		combos.enabled = offline && comboRoutes[slot] && combos.path == botFile[slot];
+		combos.readOnly = shared;
 		if (combos.dirty && !shared && (!offline || combos.attempts % 10 == 0)) {
 			combos.save();
 		}
@@ -2032,6 +2034,19 @@ std::vector<std::string> CbrInterface::takeFileMessages() {
 	std::lock_guard<std::mutex> lock(fileMutex);
 	messages.swap(fileMessages);
 	return messages;
+}
+
+void CbrInterface::carryOver(int slot) {
+	Learner& learner = getCbrData(slot)->learner;
+	learner.path = botFile[slot];
+	learner.readOnly = false;
+	learner.dirty = true;
+	learner.save();
+	ComboRunner& combos = getCbrData(slot)->combos;
+	combos.path = botFile[slot];
+	combos.dirty = true;
+	combos.save();
+	profilePending[slot] = true;
 }
 
 void CbrInterface::saveProfile(int slot) {
@@ -2086,23 +2101,6 @@ void CbrInterface::profileChanged(const std::string& path) {
 	}
 }
 
-namespace {
-	// Hits landed minus hits taken, per minute
-	float replayScore(CbrReplayFile& replay) {
-		auto* cases = replay.getCaseBase();
-		int score = 0, frames = 0;
-		for (size_t k = 0; k < cases->size(); ++k) {
-			frames = (*cases)[k].getEndIndex();
-			if (k == 0) { continue; }
-			auto now = (*cases)[k].getMetadata()->getHit();
-			auto before = (*cases)[k - 1].getMetadata()->getHit();
-			if (now[1] && !before[1]) { ++score; }
-			if (now[0] && !before[0]) { --score; }
-		}
-		return score * 3600.0f / (frames + 600);
-	}
-}
-
 bool CbrInterface::mergeBestHalves(const std::string& first, const std::string& second, const std::string& newName) {
 	auto fail = [this](const std::string& why) {
 		std::lock_guard<std::mutex> lock(fileMutex);
@@ -2121,11 +2119,16 @@ bool CbrInterface::mergeBestHalves(const std::string& first, const std::string& 
 		CbrData merged;
 		merged.setPlayerName(newName);
 		merged.setCharName(a.getCharName());
-		for (auto* source : { &a, &b }) {
-			auto* replays = source->getReplayFiles();
+		const std::string* paths[2] = { &first, &second };
+		CbrData* sources[2] = { &a, &b };
+		for (int n = 0; n < 2; ++n) {
+			auto* replays = sources[n]->getReplayFiles();
+			// Include what each bot has learned about its own moves
+			Learner learned;
+			learned.load(*paths[n]);
 			std::vector<std::pair<float, size_t>> ranked;
 			for (size_t i = 0; i < replays->size(); ++i) {
-				ranked.push_back({ -replayScore((*replays)[i]), i });
+				ranked.push_back({ -ReplayStats::of((*replays)[i], &learned).quality(), i });
 			}
 			std::sort(ranked.begin(), ranked.end());
 			// The better half, rounded up

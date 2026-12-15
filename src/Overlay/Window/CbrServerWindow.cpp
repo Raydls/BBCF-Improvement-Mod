@@ -87,6 +87,11 @@ namespace {
 			for (const auto& line : stats.lines()) {
 				ImGui::TextUnformatted(line.c_str());
 			}
+			int attempts = 0, completed = 0;
+			std::ifstream combo(path + ".combo");
+			if (combo >> attempts >> completed) {
+				ImGui::Text("Combo routes finished %d of %d", completed, attempts);
+			}
 			ImGui::TreePop();
 		}
 
