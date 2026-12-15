@@ -13,11 +13,19 @@
 struct ComboRunner {
 	struct Tally { int tries = 0, good = 0; };
 	std::vector<std::vector<std::string>> routes;
+	std::vector<int> needsHeat; // percent of heat a route needs, per route
+	std::vector<std::string> skipped; // lines that couldn't be read
 	std::map<std::string, Tally> tallies; // route|step|delay
 	std::string path;
 	bool enabled = false, dirty = false;
 	bool readOnly = false; // the other side owns this bot's files
 	int attempts = 0, completed = 0;
+	// Misses in a row for a recorded follow-up, and for the route standing in for it
+	struct Memory { int follow = 0, route = 0; };
+	std::map<unsigned long long, Memory> memory;
+	unsigned long long followKey = 0; // the follow-up being watched or replaced
+	bool watching = false;
+	int watchAge = 0;
 
 	// the combo in progress
 	int route = -1, step = 0, delay = 0, waiting = 0, age = 0;
@@ -25,18 +33,22 @@ struct ComboRunner {
 	std::string lastAction;
 	bool mirrored = false;
 
-	// "214A" -> the directions and button for each frame, as seen facing right
-	static std::vector<int> frames(const std::string& move) {
+	// "214A" -> the directions and button for each frame, as seen facing right.
+	// Several buttons can follow the motion, such as 5BC.
+	static std::vector<int> frames(std::string move) {
 		std::vector<int> out;
-		if (move.size() < 2) { return out; }
+		for (char& c : move) { c = static_cast<char>(std::toupper(static_cast<unsigned char>(c))); }
+		size_t split = move.find_first_of("ABCD");
+		if (split == std::string::npos || split == 0) { return out; }
 		int button = 0;
-		char letter = move.back();
-		if (letter == 'A') { button = 16; }
-		else if (letter == 'B') { button = 32; }
-		else if (letter == 'C') { button = 64; }
-		else if (letter == 'D') { button = 128; }
-		else { return out; }
-		std::string motion = move.substr(0, move.size() - 1);
+		for (size_t i = split; i < move.size(); ++i) {
+			if (move[i] == 'A') { button |= 16; }
+			else if (move[i] == 'B') { button |= 32; }
+			else if (move[i] == 'C') { button |= 64; }
+			else if (move[i] == 'D') { button |= 128; }
+			else { return std::vector<int>(); }
+		}
+		std::string motion = move.substr(0, split);
 		for (char c : motion) {
 			if (c < '1' || c > '9') { return std::vector<int>(); }
 		}
@@ -64,21 +76,72 @@ struct ComboRunner {
 		return name + "|" + std::to_string(step) + "|" + std::to_string(candidate);
 	}
 
-	// Mostly the best timing so far, sometimes another one
+	// Try a spread of timings at first, then stick with what works and only
+	// test timings next to the best one
 	int pickDelay() {
-		static const int options[] = { 1, 5, 9, 13, 17, 22 };
-		if (std::rand() % 100 < 20) { return options[std::rand() % 6]; }
-		int best = options[0];
+		static const int coarse[] = { 1, 4, 7, 10, 14, 18 };
+		int total = 0;
+		for (int d = 0; d <= 24; ++d) {
+			auto found = tallies.find(tallyKey(d));
+			if (found != tallies.end()) { total += found->second.tries; }
+		}
+		if (total < 12) { return coarse[std::rand() % 6]; }
+
+		int best = 1;
 		float bestRate = -1;
-		for (int option : options) {
-			Tally t = tallies[tallyKey(option)];
-			float rate = (t.good + 1.0f) / (t.tries + 2.0f) + (std::rand() % 100) / 10000.0f;
-			if (rate > bestRate) { bestRate = rate; best = option; }
+		for (int d = 0; d <= 24; ++d) {
+			auto found = tallies.find(tallyKey(d));
+			if (found == tallies.end() || found->second.tries == 0) { continue; }
+			// A little in favor of earlier timings, which are less likely to drop
+			float rate = (found->second.good + 1.0f) / (found->second.tries + 2.0f) - 0.002f * d;
+			if (rate > bestRate) { bestRate = rate; best = d; }
+		}
+		int chance = bestRate >= 0.85f ? 3 : 12;
+		if (std::rand() % 100 < chance) {
+			static const int offsets[] = { -2, -1, 1, 2 };
+			best += offsets[std::rand() % 4];
+			if (best < 0) { best = 0; }
+			if (best > 24) { best = 24; }
 		}
 		return best;
 	}
 
-	void abort() { route = -1; queue.clear(); }
+	void abort() { route = -1; queue.clear(); watching = false; followKey = 0; }
+
+	// Two route misses in a row and the recording gets its turn again
+	void routeResult(bool hit) {
+		if (!followKey) { return; }
+		Memory& m = memory[followKey];
+		if (hit) { m.route = 0; }
+		else if (++m.route >= 2) { m = Memory(); }
+		dirty = true;
+	}
+
+	// Did the recorded combo connect? One success clears its misses.
+	void watch(bool newHit, bool selfHit, bool opponentHit, const std::string& action) {
+		++watchAge;
+		if (newHit && action != lastAction) {
+			memory[followKey].follow = 0;
+			dirty = true;
+			watching = false;
+		}
+		else if (selfHit) {
+			watching = false; // interrupted, so it says nothing about the combo
+		}
+		else if (watchAge > 60 || (watchAge > 8 && !opponentHit)) {
+			++memory[followKey].follow;
+			dirty = true;
+			watching = false;
+		}
+	}
+
+	void forget() {
+		abort();
+		tallies.clear();
+		memory.clear();
+		attempts = completed = 0;
+		dirty = true;
+	}
 
 	void finishLink(bool hit) {
 		Tally& t = tallies[tallyKey(delay)];
@@ -95,15 +158,29 @@ struct ComboRunner {
 	}
 
 	// Call once per frame. Returns true while the combo controls the bot.
-	bool update(bool newHit, bool selfHit, bool opponentHit, const std::string& action, bool facingLeft, int& input) {
+	// recorded identifies the recording's own follow-up to this hit, or 0 if it has none.
+	bool update(bool newHit, bool selfHit, bool opponentHit, const std::string& action, bool facingLeft,
+		unsigned long long recorded, int heat, int& input) {
 		if (!enabled) { abort(); return false; }
 		if (route < 0) {
+			if (watching) {
+				watch(newHit, selfHit, opponentHit, action);
+				return false;
+			}
 			if (!newHit || selfHit) { return false; }
 			std::vector<int> matches;
 			for (int i = 0; i < static_cast<int>(routes.size()); ++i) {
-				if (routes[i].size() > 1 && action == "NmlAtk" + routes[i][0]) { matches.push_back(i); }
+				if (routes[i].size() > 1 && action == "NmlAtk" + routes[i][0] && heat >= needsHeat[i] * 100) { matches.push_back(i); }
 			}
 			if (matches.empty()) { return false; }
+			// Your recorded combo goes first until it has missed twice in a row
+			followKey = recorded;
+			if (recorded && memory[recorded].follow < 2) {
+				watching = true;
+				watchAge = 0;
+				lastAction = action;
+				return false;
+			}
 			route = matches[std::rand() % matches.size()];
 			mirrored = facingLeft;
 			lastAction = action;
@@ -122,6 +199,7 @@ struct ComboRunner {
 			lastAction = action;
 			if (++step >= static_cast<int>(routes[route].size())) {
 				++completed;
+				routeResult(true);
 				abort();
 				return false;
 			}
@@ -130,7 +208,7 @@ struct ComboRunner {
 			return true;
 		}
 		if (selfHit || age > delay + 60 || (age > delay + 8 && !opponentHit)) {
-			if (!selfHit) { finishLink(false); }
+			if (!selfHit) { finishLink(false); routeResult(false); }
 			abort();
 			return false;
 		}
@@ -149,15 +227,26 @@ struct ComboRunner {
 		return true;
 	}
 
-	void addRoute(const std::string& line) {
+	void addRoute(std::string line) {
+		for (char& c : line) { if (c == ',' || c == '>' || c == '\r') { c = ' '; } }
 		std::istringstream words(line);
 		std::vector<std::string> moves;
 		std::string move;
+		int heat = 0;
+		bool readable = true;
 		while (words >> move) {
-			if (frames(move).empty()) { return; } // skip lines that can't be entered
+			if (move[0] == '#') { return; }
+			if (move[0] == '@') { heat = std::atoi(move.c_str() + 1); continue; }
+			if (frames(move).empty()) { readable = false; break; }
+			for (char& c : move) { c = static_cast<char>(std::toupper(static_cast<unsigned char>(c))); }
 			moves.push_back(move);
 		}
-		if (moves.size() > 1) { routes.push_back(moves); }
+		if (!readable || moves.size() < 2) {
+			if (!line.empty() && line.find_first_not_of(' ') != std::string::npos) { skipped.push_back(line); }
+			return;
+		}
+		routes.push_back(moves);
+		needsHeat.push_back(heat);
 	}
 
 	void save() {
@@ -166,6 +255,9 @@ struct ComboRunner {
 		out << attempts << ' ' << completed << '\n';
 		for (const auto& t : tallies) {
 			if (t.second.tries > 0) { out << t.first << ' ' << t.second.tries << ' ' << t.second.good << '\n'; }
+		}
+		for (const auto& m : memory) {
+			if (m.second.follow || m.second.route) { out << '@' << m.first << ' ' << m.second.follow << ' ' << m.second.route << '\n'; }
 		}
 		dirty = false;
 	}
@@ -176,7 +268,10 @@ struct ComboRunner {
 		abort();
 		path = botPath;
 		routes.clear();
+		needsHeat.clear();
+		skipped.clear();
 		tallies.clear();
+		memory.clear();
 		attempts = completed = 0;
 
 		std::ifstream in(routeFile);
@@ -191,7 +286,14 @@ struct ComboRunner {
 		if (!(learned >> attempts >> completed)) { attempts = completed = 0; return; }
 		std::string key;
 		Tally t;
-		while (learned >> key >> t.tries >> t.good) { tallies[key] = t; }
+		while (learned >> key >> t.tries >> t.good) {
+			if (key[0] == '@') {
+				Memory& m = memory[std::strtoull(key.c_str() + 1, nullptr, 10)];
+				m.follow = t.tries;
+				m.route = t.good;
+			}
+			else { tallies[key] = t; }
+		}
 	}
 
 	static std::vector<std::string> defaultRoutes(const std::string& character) {

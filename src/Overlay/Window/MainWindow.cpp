@@ -117,9 +117,26 @@ namespace {
 				ComboRunner& runner = cbr.getCbrData(slot)->combos;
 				ImGui::Text("Routes: %d", static_cast<int>(runner.routes.size()));
 				ImGui::Text("Finished %d of %d tries", runner.completed, runner.attempts);
+				int replaced = 0;
+				for (const auto& m : runner.memory) { replaced += m.second.follow >= 2; }
+				ImGui::Text("Recorded follow-ups replaced: %d", replaced);
+				if (!runner.skipped.empty()) {
+					ImGui::TextWrapped("%d route lines can't be read, first: %s", static_cast<int>(runner.skipped.size()), runner.skipped[0].c_str());
+				}
+				if (ImGui::Button("Reset combo memory")) {
+					runner.forget();
+					runner.save();
+				}
 			}
 			if (ImGui::TreeNode("Stats")) {
 				Learner& learner = cbr.getCbrData(slot)->learner;
+				{
+					CbrData* data = cbr.getCbrData(slot);
+					ImGui::Text("Match cost %.2f (%d picks)", data->matchCost, data->matchSamples);
+					if (ImGui::IsItemHovered()) {
+						ImGui::SetTooltip("How closely the moves it picks fit the situation. Lower is better.\nIf one side is much higher, that side is struggling to find a fit.");
+					}
+				}
 				for (const auto& line : learner.stats.lines()) {
 					ImGui::TextUnformatted(line.c_str());
 				}
@@ -155,6 +172,7 @@ namespace {
 			auto* files = cbr.getCbrData(slot)->getReplayFiles();
 			const int count = static_cast<int>(files->size());
 			std::vector<int> weak;
+			std::vector<int> broken;
 			int best = -1;
 			float bestQuality = -2;
 
@@ -174,9 +192,13 @@ namespace {
 				if (stats.weak()) { weak.push_back(i); }
 				if (stats.quality() > bestQuality) { bestQuality = stats.quality(); best = i; }
 
+				std::string reason = stats.problem(cbr.getCbrData(slot)->getCharName());
+				if (!reason.empty()) { broken.push_back(i); }
+
 				char label[160];
-				snprintf(label, sizeof(label), "#%d %s vs %s  hit %d taken %d block %d whiff %d",
-					i + 1, stats.grade(), replay.getCharNames()[1].c_str(), stats.hits, stats.taken, stats.blocks, stats.whiffs);
+				snprintf(label, sizeof(label), "#%d %s vs %s  hit %d taken %d block %d whiff %d%s%s",
+					i + 1, stats.grade(), replay.getCharNames()[1].c_str(), stats.hits, stats.taken, stats.blocks, stats.whiffs,
+					reason.empty() ? "" : "  !", reason.c_str());
 				bool marked = selected[slot].count(i) != 0;
 				if (ImGui::Selectable(label, marked)) {
 					if (marked) { selected[slot].erase(i); }
@@ -189,6 +211,14 @@ namespace {
 				selected[slot] = std::set<int>(weak.begin(), weak.end());
 				// Always leave the bot something to play
 				if (static_cast<int>(weak.size()) == count) { selected[slot].erase(best); }
+			}
+			ImGui::SameLine();
+			if (ImGui::Button("Select broken")) {
+				selected[slot] = std::set<int>(broken.begin(), broken.end());
+				if (static_cast<int>(broken.size()) == count) { selected[slot].erase(best); }
+			}
+			if (ImGui::IsItemHovered()) {
+				ImGui::SetTooltip("Marked with !: wrong character, too short, mostly idle, a direction held for ages,\nor a long recording where nothing happened. Anything that landed hits is left alone.");
 			}
 			ImGui::SameLine();
 			if (ImGui::Button("Clear")) { selected[slot].clear(); }
@@ -684,6 +714,13 @@ void MainWindow::DrawCBRAiSection() const
 			g_interfaces.cbrInterface.saveAutoReplay();
 		}
 
+		if (ImGui::Checkbox("Versus: CPU players count as people", &g_interfaces.cbrInterface.takeOverCpu)) {
+			g_interfaces.cbrInterface.saveAutoReplay();
+		}
+		if (ImGui::IsItemHovered()) {
+			ImGui::SetTooltip("Experimental. Stops the game's CPU from fighting a bot for control of its side in Versus.\nTakes effect when the next match loads.");
+		}
+		ImGui::TextDisabled("CPU flag set %d times, %d were CPU", g_gameVals.cpuHookCalls, g_gameVals.cpuFlagOverridden);
 		if (ImGui::Checkbox("Strict Recording", &StrictFilter::enabled())) {
 			g_interfaces.cbrInterface.saveAutoReplay();
 		}

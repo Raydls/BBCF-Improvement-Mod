@@ -136,10 +136,30 @@ void CbrData::setCharName(std::string s) {
 
 
 
+unsigned long long CbrData::recordedFollowUp(const std::string& starter) {
+    if (activeInstantLearn || activeReplay < 0 || activeReplay >= static_cast<int>(replayFiles.size()) || activeCase < 0) {
+        return 0;
+    }
+    CbrReplayFile& replay = replayFiles[activeReplay];
+    if (activeCase >= replay.getCaseBaseLength()) { return 0; }
+    int from = replay.getCase(activeCase)->getStartingIndex();
+    // Look about a second ahead for a different move connecting
+    for (int i = activeCase + 1; i < replay.getCaseBaseLength() && replay.getCase(i)->getStartingIndex() <= from + 75; ++i) {
+        Metadata* m = replay.getCase(i)->getMetadata();
+        if (m->getHit()[0]) { break; }
+        if (m->getHit()[1] && m->getAttack()[0] && m->getCurrentAction()[0] != starter) {
+            return Learner::key(replay, activeCase);
+        }
+    }
+    return 0;
+}
+
 int CbrData::CBRcomputeNextAction(Metadata* curGamestate) {
     int comboInput = 5;
+    bool starterHit = combos.enabled && curGamestate->getHitThisFrame()[1];
+    unsigned long long recorded = starterHit ? recordedFollowUp(curGamestate->getCurrentAction()[0]) : 0;
     bool inCombo = combos.update(curGamestate->getHitThisFrame()[1], curGamestate->getHit()[0],
-        curGamestate->getHit()[1], curGamestate->getCurrentAction()[0], curGamestate->getFacing(), comboInput);
+        curGamestate->getHit()[1], curGamestate->getCurrentAction()[0], curGamestate->getFacing(), recorded, curGamestate->heatMeter[0], comboInput);
     int chosen = inCombo ? comboInput : chooseInput(curGamestate);
 
     // Rate what the bot has been doing. The style decides what counts as success.
@@ -301,6 +321,10 @@ int CbrData::chooseInput(Metadata* curGamestate) {
         auto selectedCase = bestCaseSelectorFunc(caseSelector);
         bestReplayFile = &instantLearnReplay;
         bestComparison = selectedCase.compValue;
+        if (bestComparison < 100) {
+            matchCost = matchSamples == 0 ? bestComparison : matchCost * 0.97f + bestComparison * 0.03f;
+            ++matchSamples;
+        }
         bestReplay = selectedCase.replayIndex;
         bestCase = selectedCase.caseIndex;
         auto bestInstantLearn = selectedCase.instantLearn;

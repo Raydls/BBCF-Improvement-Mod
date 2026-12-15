@@ -2,8 +2,14 @@
 
 ## v1.500
 ### Added
+- Select broken in Manage replays ticks mistakes such as idle or wrong-character recordings, and leaves odd but successful ones alone.
 - Replays are graded good, okay or weak from hits, hits taken, blocks, whiffs and self-learn ratings. Select weak and Merge use the same grade.
 - Save changes button in Manage replays.
+- Versus: CPU players count as people (experimental), so a bot isn't fought for control of its side.
+- Combo timing now settles on what works instead of re-testing bad timings.
+- Combo routes accept several buttons, lowercase, and a heat requirement (`@50`). Unreadable lines are reported.
+- Match cost in a bot's Stats, to compare how well each side fits situations.
+- Recorded combos come first; a route fills in when there's no follow-up or it has missed twice.
 - Combo routes: when a starter hits, the bot enters the rest of the route and learns the timing. Ragna comes with starting routes.
 
 ### Fixed

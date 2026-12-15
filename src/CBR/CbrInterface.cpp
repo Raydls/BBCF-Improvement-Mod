@@ -1971,6 +1971,7 @@ void CbrInterface::loadAutoReplay() {
 		if (key == "auto1") { autoReplay[0] = value == "1"; }
 		else if (key == "auto2") { autoReplay[1] = value == "1"; }
 		else if (key == "strict") { StrictFilter::enabled() = value == "1"; }
+		else if (key == "cpuhuman") { takeOverCpu = value == "1"; }
 		else if (key != "style1" && key != "style2") { rememberedBots[key] = value; }
 	}
 }
@@ -1982,6 +1983,7 @@ void CbrInterface::saveAutoReplay() {
 	out << "auto1\t" << (autoReplay[0] ? "1" : "0") << "\n";
 	out << "auto2\t" << (autoReplay[1] ? "1" : "0") << "\n";
 	out << "strict\t" << (StrictFilter::enabled() ? "1" : "0") << "\n";
+	out << "cpuhuman\t" << (takeOverCpu ? "1" : "0") << "\n";
 	for (const auto& bot : rememberedBots) {
 		out << bot.first << "\t" << bot.second << "\n";
 	}
@@ -1995,6 +1997,7 @@ void CbrInterface::rememberBot(int slot, const std::string& character, const std
 
 void CbrInterface::applyPersonality() {
 	loadAutoReplay();
+	g_gameVals.forceHumanPlayers = takeOverCpu && g_gameVals.pGameMode && *g_gameVals.pGameMode == GameMode_Versus;
 	// Styles are for offline play only
 	bool offline = isInMatch() && (*g_gameVals.pGameMode == GameMode_Versus || *g_gameVals.pGameMode == GameMode_Training);
 	for (int slot = 0; slot < 2; ++slot) {

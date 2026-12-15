@@ -92,7 +92,7 @@ Turn on **Self-learn** in a bot's profile. While it's replaying, in bot vs bot o
 
 ## Combo routes
 
-Turn on **Combo routes** in a bot's profile. When the first move of a route hits, the bot enters the rest itself, trying different timings and keeping what connects.
+Turn on **Combo routes** in a bot's profile. Your recorded combo goes first. A route is used when the first move hits and the recording has no follow-up, or when that follow-up has missed twice in a row. If the route then misses twice, your recording gets its turn again. Routes try different timings and keep what connects. **Reset combo memory** brings everything back.
 
 Routes are in `CBRsave\Combos`, one file per character, such as `rg.txt` for Ragna. Each line is one route:
 
@@ -100,7 +100,11 @@ Routes are in `CBRsave\Combos`, one file per character, such as `rg.txt` for Rag
 5B 5C 214A 214D
 ```
 
-Use numpad directions followed by A, B, C or D. A route must start with a normal move. Jump cancels and air moves aren't supported yet. Only Ragna comes with routes; write your own file for other characters.
+Use numpad directions followed by one or more of A, B, C or D, such as `5BC`. Separate moves with spaces. Start a line with `@50` to only use it with at least 50% heat, which suits supers. Lines starting with `#` are ignored, and lines that can't be read are reported in the bot's profile. A route must start with a normal move. Jump cancels and air moves aren't supported yet. Only Ragna comes with routes; write your own file for other characters.
+
+## Bots in Versus
+
+In Versus against the game's CPU, the CPU can fight a bot for control of its side. Tick **Versus: CPU players count as people** in the menu outside a match, then start the match again. It's experimental. The line under it shows how many times the game set its CPU flag, and how many were CPU. If the second number stays at 0 in a match against the CPU, it isn't working. Training mode never has this problem.
 
 ## Bot stats
 
@@ -109,7 +113,7 @@ Open **Stats** in a bot's profile to see rounds and matches won, hits landed and
 ## Better data
 
 - **Strict Recording** (in the menu outside a match) skips idling over 4 seconds, close attacks that touch nothing, and what you did just before getting hit. Projectile, trap and summon play is kept, as are long range attacks. It only affects new recordings.
-- **Manage replays** lists each recording. Each one is graded **good**, **okay** or **weak** from hits, hits taken, blocks, whiffs and self-learn ratings. Losing the round doesn't count. **Select weak** ticks the weak ones. Delete them, then press **Save changes**.
+- **Manage replays** lists each recording. Each one is graded **good**, **okay** or **weak** from hits, hits taken, blocks, whiffs and self-learn ratings. Losing the round doesn't count. **Select weak** ticks the weak ones. **Select broken** ticks recordings marked with `!`: another character's data, too short, mostly idle, a direction held for ages, or a long recording where nothing happened. It's picky, and anything that landed hits is left alone. Delete them, then press **Save changes**.
 
 ## Reversals (Training)
 

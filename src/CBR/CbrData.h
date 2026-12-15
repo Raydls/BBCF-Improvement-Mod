@@ -52,6 +52,9 @@ public:
     // How much the bot avoids passive play, 0 to 100
     int drive = 0;
     int backFrames = 0;
+    // Average cost of the move the bot picked. Lower means a closer match.
+    float matchCost = 0;
+    int matchSamples = 0;
     Learner learner; // ratings are saved beside the bot file, not inside it
     ComboRunner combos;
     bool guardRolled = false;
@@ -97,6 +100,7 @@ public:
     CbrReplayFile* getLastReplay();
     int CBRcomputeNextAction(Metadata*);
     int chooseInput(Metadata*);
+    unsigned long long recordedFollowUp(const std::string& starter);
     int inverseInput(int);
     bool switchCaseCheck(Metadata* curGamestate, CbrReplayFile& replay);
 

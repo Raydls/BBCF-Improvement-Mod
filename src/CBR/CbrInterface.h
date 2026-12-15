@@ -132,6 +132,7 @@ public:
 	bool autoReplayConfirmed[2] = { false, false };
 	std::map<std::string, std::string> rememberedBots; // slot + character -> file
 	bool autoReplayLoaded = false;
+	bool takeOverCpu = false; // Versus: treat CPU players as people, so bots aren't fought for control
 	int personality[2] = { 0, 0 };
 	void applyPersonality();
 	// Round and match results for the bot stats
