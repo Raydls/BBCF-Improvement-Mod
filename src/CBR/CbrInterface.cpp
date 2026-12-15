@@ -2027,6 +2027,15 @@ std::vector<std::string> CbrInterface::takeFileMessages() {
 	return messages;
 }
 
+void CbrInterface::carryOver(int slot) {
+	Learner& learner = getCbrData(slot)->learner;
+	learner.path = botFile[slot];
+	learner.readOnly = false;
+	learner.dirty = true;
+	learner.save();
+	profilePending[slot] = true;
+}
+
 void CbrInterface::saveProfile(int slot) {
 	if (botFile[slot].empty()) { return; }
 	BotProfile profile;

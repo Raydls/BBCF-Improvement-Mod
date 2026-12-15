@@ -155,6 +155,8 @@ public:
 	bool mergeBestHalves(const std::string& first, const std::string& second, const std::string& newName);
 	void useBotFile(int slot, const std::string& path);
 	void saveProfile(int slot);
+	// Takes ratings and stats along when a bot is saved
+	void carryOver(int slot);
 	void applyProfiles();
 	// Bots saved by auto record, waiting to be remembered
 	std::vector<std::pair<int, std::pair<std::string, std::string>>> pendingBots;

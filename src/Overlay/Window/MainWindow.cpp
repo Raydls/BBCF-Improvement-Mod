@@ -141,6 +141,15 @@ namespace {
 			const int count = static_cast<int>(files->size());
 			std::vector<int> weak;
 
+			// A different bot or list: old ticks would point at the wrong replays
+			static std::string selectedBot[2];
+			static int selectedCount[2] = { 0, 0 };
+			if (selectedBot[slot] != cbr.botFile[slot] || selectedCount[slot] != count) {
+				selected[slot].clear();
+				selectedBot[slot] = cbr.botFile[slot];
+				selectedCount[slot] = count;
+			}
+
 			ImGui::BeginChild("list", ImVec2(0, 150), true);
 			for (int i = 0; i < count; ++i) {
 				auto& replay = (*files)[i];
@@ -796,6 +805,7 @@ void MainWindow::DrawCBRAiSection() const
 			g_interfaces.cbrInterface.botFile[0] = g_interfaces.cbrInterface.makeFilenameCbr(g_interfaces.cbrInterface.playerName, g_interfaces.player1.GetData()->char_abbr);
 			g_interfaces.cbrInterface.botCharacter[0] = g_interfaces.player1.GetData()->char_abbr;
 			g_interfaces.cbrInterface.saveProfile(0);
+			g_interfaces.cbrInterface.carryOver(0);
 			g_interfaces.cbrInterface.rememberBot(0, g_interfaces.player1.GetData()->char_abbr,
 				g_interfaces.cbrInterface.makeFilenameCbr(g_interfaces.cbrInterface.playerName, g_interfaces.player1.GetData()->char_abbr));
 		}
@@ -930,6 +940,7 @@ void MainWindow::DrawCBRAiSection() const
 			g_interfaces.cbrInterface.botFile[1] = g_interfaces.cbrInterface.makeFilenameCbr(g_interfaces.cbrInterface.playerName, g_interfaces.player2.GetData()->char_abbr);
 			g_interfaces.cbrInterface.botCharacter[1] = g_interfaces.player2.GetData()->char_abbr;
 			g_interfaces.cbrInterface.saveProfile(1);
+			g_interfaces.cbrInterface.carryOver(1);
 			g_interfaces.cbrInterface.rememberBot(1, g_interfaces.player2.GetData()->char_abbr,
 				g_interfaces.cbrInterface.makeFilenameCbr(g_interfaces.cbrInterface.playerName, g_interfaces.player2.GetData()->char_abbr));
 		}

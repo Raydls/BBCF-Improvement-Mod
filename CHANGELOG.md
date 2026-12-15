@@ -1,6 +1,10 @@
 # Changelog
 
 ## v1.400
+
+### Fixed
+- Saving a bot under a new name turned off its learning.
+- Replay ticks carried over to another bot, which could delete the wrong ones.
 ### Added
 - Bot stats: round and match win rate, hits, blocks and whiffs, compared with Self-learn on and off.
 - Self-learn: a bot rates its own moves from how they turn out and favors what works. Each bot learns separately and can be reset.
