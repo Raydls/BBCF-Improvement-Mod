@@ -132,14 +132,26 @@ void CbrData::setCharName(std::string s) {
 
 
 int CbrData::CBRcomputeNextAction(Metadata* curGamestate) {
-    int chosen = chooseInput(curGamestate);
+    int comboInput = 5;
+    bool inCombo = combos.update(curGamestate->getHitThisFrame()[1], curGamestate->getHit()[0],
+        curGamestate->getHit()[1], curGamestate->getCurrentAction()[0], curGamestate->getFacing(), comboInput);
+    int chosen = inCombo ? comboInput : chooseInput(curGamestate);
 
     // Rate what the bot has been doing. The style decides what counts as success.
     int current = Personality::resolve(style, rolledStyle, curGamestate);
     float aggression = current == Personality::Aggressive ? 1.5f
         : (current == Personality::Careful || current == Personality::Defense) ? 0.6f : 1.0f;
     bool usable = !activeInstantLearn && activeReplay >= 0 && activeReplay < static_cast<int>(replayFiles.size());
-    learner.step(curGamestate, aggression, usable ? &replayFiles[activeReplay] : nullptr, activeCase);
+    learner.step(curGamestate, aggression, usable && !inCombo ? &replayFiles[activeReplay] : nullptr, activeCase);
+
+    if (inCombo) {
+        // Pick a fresh recorded move once the route is over
+        activeReplay = -1;
+        activeCase = -1;
+        transitionWaiting = false;
+        lastInput = chosen;
+        return chosen;
+    }
 
     // Retreating too long earns a negative penalty, so step forward instead
     bool retreating = (chosen < 16) && chosen % 3 == (curGamestate->getFacing() ? 0 : 1);
@@ -385,6 +397,7 @@ void CbrData::resetCbr() {
     transitionWaiting = false;
     lastInput = 5;
     learner.forgetRecent();
+    combos.abort();
     // Random picks a new style each time the bot resets
     rolledStyle = Personality::Aggressive + std::rand() % 5;
 }

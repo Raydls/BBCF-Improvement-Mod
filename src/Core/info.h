@@ -1,6 +1,6 @@
 #pragma once
 
-#define MOD_VERSION "v1.400"
+#define MOD_VERSION "v1.500"
 #define MOD_VERSION_NUM	MOD_VERSION " AI edition"
 #define MOD_WINDOW_TITLE "BBCF Improvement Mod AI"
 

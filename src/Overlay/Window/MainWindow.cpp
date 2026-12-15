@@ -103,6 +103,20 @@ namespace {
 					ImGui::EndPopup();
 				}
 			}
+			bool routes = cbr.comboRoutes[slot] != 0;
+			if (ImGui::Checkbox("Combo routes", &routes)) {
+				cbr.comboRoutes[slot] = routes;
+				cbr.saveProfile(slot);
+				cbr.profilePending[slot] = true;
+			}
+			if (ImGui::IsItemHovered()) {
+				ImGui::SetTooltip("When a starter hits, the bot enters the rest of a route from CBRsave\\Combos.");
+			}
+			if (routes) {
+				ComboRunner& runner = cbr.getCbrData(slot)->combos;
+				ImGui::Text("Routes: %d", static_cast<int>(runner.routes.size()));
+				ImGui::Text("Finished %d of %d tries", runner.completed, runner.attempts);
+			}
 			if (ImGui::TreeNode("Stats")) {
 				Learner& learner = cbr.getCbrData(slot)->learner;
 				for (const auto& line : learner.stats.lines()) {

@@ -21,6 +21,7 @@ struct BotProfile {
 	int drive = 50;
 	int learn = 0;
 	int variety = 10;
+	int combos = 0;
 };
 BotProfile readBotProfile(const std::string& botPath);
 void writeBotProfile(const std::string& botPath, const BotProfile& profile);
@@ -144,6 +145,7 @@ public:
 	int drive[2] = { 50, 50 };
 	int learn[2] = { 0, 0 };
 	int variety[2] = { 10, 10 };
+	int comboRoutes[2] = { 0, 0 };
 	std::string botPalette[2];
 	std::string botCharacter[2];
 	bool paletteChanged[2] = { false, false };

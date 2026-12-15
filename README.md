@@ -90,6 +90,18 @@ Turn on **Self-learn** in a bot's profile. While it's replaying, in bot vs bot o
 - For long sessions, use **Training** with **Replaying Both**. Give each side its own bot file.
 - **Reset learning** forgets the ratings. Your bot file is never changed.
 
+## Combo routes
+
+Turn on **Combo routes** in a bot's profile. When the first move of a route hits, the bot enters the rest itself, trying different timings and keeping what connects.
+
+Routes are in `CBRsave\Combos`, one file per character, such as `rg.txt` for Ragna. Each line is one route:
+
+```
+5B 5C 214A 214D
+```
+
+Use numpad directions followed by A, B, C or D. A route must start with a normal move. Jump cancels and air moves aren't supported yet. Only Ragna comes with routes; write your own file for other characters.
+
 ## Bot stats
 
 Open **Stats** in a bot's profile to see rounds and matches won, hits landed and taken, blocks, whiffs and the last 20 rounds. Results with Self-learn on and off are listed separately. Stats count while the bot is replaying; rounds and matches count in Versus only.

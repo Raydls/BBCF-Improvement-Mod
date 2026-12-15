@@ -619,6 +619,7 @@ CbrData CbrInterface::LoadCbrDataExec(std::string filename, int playerNr) {
 		return insert;
 	}
 	getCbrData(playerNr)->learner.save();
+	getCbrData(playerNr)->combos.save();
 	setCbrData(insert, playerNr);
 	getCbrData(playerNr)->resetCbr();
 	auto& player = playerNr == 0 ? g_interfaces.player1 : g_interfaces.player2;
@@ -2006,6 +2007,12 @@ void CbrInterface::applyPersonality() {
 		learner.enabled = offline && learn[slot] && !shared && learner.path == botFile[slot];
 		learner.variety = variety[slot];
 		learner.readOnly = shared;
+
+		ComboRunner& combos = getCbrData(slot)->combos;
+		combos.enabled = offline && comboRoutes[slot] && combos.path == botFile[slot];
+		if (combos.dirty && !shared && (!offline || combos.attempts % 10 == 0)) {
+			combos.save();
+		}
 		// Save now and then during long sessions, and when the match ends
 		if (learner.dirty && (!offline || learner.frame - learner.lastSave > 900)) {
 			learner.save();
@@ -2036,6 +2043,7 @@ void CbrInterface::saveProfile(int slot) {
 	profile.drive = drive[slot];
 	profile.learn = learn[slot];
 	profile.variety = variety[slot];
+	profile.combos = comboRoutes[slot];
 	writeBotProfile(botFile[slot], profile);
 }
 
@@ -2054,6 +2062,7 @@ BotProfile readBotProfile(const std::string& botPath) {
 		else if (key == "drive") { profile.drive = std::atoi(value.c_str()); }
 		else if (key == "learn") { profile.learn = std::atoi(value.c_str()); }
 		else if (key == "variety") { profile.variety = std::atoi(value.c_str()); }
+		else if (key == "combos") { profile.combos = std::atoi(value.c_str()); }
 	}
 	return profile;
 }
@@ -2068,6 +2077,7 @@ void writeBotProfile(const std::string& botPath, const BotProfile& profile) {
 	out << "drive\t" << profile.drive << "\n";
 	out << "learn\t" << profile.learn << "\n";
 	out << "variety\t" << profile.variety << "\n";
+	out << "combos\t" << profile.combos << "\n";
 }
 
 void CbrInterface::profileChanged(const std::string& path) {
@@ -2131,6 +2141,7 @@ bool CbrInterface::mergeBestHalves(const std::string& first, const std::string& 
 		// A merged bot learns from scratch
 		std::remove((target + ".learn").c_str());
 		std::remove((target + ".stats").c_str());
+		std::remove((target + ".combo").c_str());
 		std::lock_guard<std::mutex> lock(fileMutex);
 		fileMessages.push_back("Merged bot saved.");
 		return true;
@@ -2158,6 +2169,7 @@ void CbrInterface::applyProfiles() {
 		guard[slot] = 0;
 		drive[slot] = 50;
 		learn[slot] = 0;
+		comboRoutes[slot] = 0;
 		variety[slot] = 10;
 		personality[slot] = 0;
 		// Another character was picked for this side
@@ -2180,6 +2192,13 @@ void CbrInterface::applyProfiles() {
 		learn[slot] = profile.learn;
 		variety[slot] = profile.variety;
 		getCbrData(slot)->learner.load(botFile[slot]);
+		comboRoutes[slot] = profile.combos;
+		boost::system::error_code ec;
+		boost::filesystem::create_directory("CBRsave", ec);
+		boost::filesystem::create_directory("CBRsave\\Combos", ec);
+		std::string character = botCharacter[slot];
+		getCbrData(slot)->combos.load(botFile[slot], "CBRsave\\Combos\\" + character + ".txt",
+			ComboRunner::defaultRoutes(character));
 
 		if (g_interfaces.pPaletteManager) {
 			auto character = static_cast<CharIndex>(player.GetData()->charIndex);
@@ -2307,6 +2326,7 @@ std::vector<std::string> CbrInterface::updateAutoReplay() {
 			}
 			data.generateTreeFromOldReplay();
 			getCbrData(slot)->learner.save();
+			getCbrData(slot)->combos.save();
 			setCbrData(data, slot);
 			useBotFile(slot, found->second);
 		}

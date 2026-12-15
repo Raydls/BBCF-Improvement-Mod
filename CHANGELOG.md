@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.500
+### Added
+- Combo routes: when a starter hits, the bot enters the rest of the route and learns the timing. Ragna comes with starting routes.
+
 ## v1.400
 ### Added
 - Bot stats: round and match win rate, hits, blocks and whiffs, compared with Self-learn on and off.
