@@ -104,7 +104,7 @@ Use numpad directions followed by one or more of A, B, C or D, such as `5BC`. Se
 
 ## Bots in Versus
 
-In Versus against the game's CPU, the CPU can fight a bot for control of its side. Tick **Versus: CPU players count as people** in the menu outside a match, then start the match again. It's experimental. The line under it shows how many times the game set its CPU flag, and how many were CPU. If the second number stays at 0 in a match against the CPU, it isn't working. Training mode never has this problem.
+In Versus against the game's CPU, the CPU used to fight a bot for control of its side. With **Versus: bots take over CPU sides** on (the default), a side a bot is playing is switched from CPU to a person, and switched back when the bot stops. The line under the checkbox shows whether each side is currently a person or the CPU. You can pick any side at character select.
 
 ## Which side to put a bot on
 

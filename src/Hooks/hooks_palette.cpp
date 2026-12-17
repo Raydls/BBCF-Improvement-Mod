@@ -78,22 +78,8 @@ void __declspec(naked)GetIsP1CPU()
 
 	__asm
 	{
-		pushfd // the game's code after this may still depend on its flags
-		inc g_gameVals.cpuHookCalls
-		cmp g_gameVals.forceHumanPlayers, 0
-		je KEEP_FLAG
-		// Versus with the mod's setting on: every player counts as a person
-		cmp edi, 0
-		je CLEAR_FLAG
-		inc g_gameVals.cpuFlagOverridden
-CLEAR_FLAG:
-		mov dword ptr[eax + 1688h], 0
-		jmp FLAG_DONE
-KEEP_FLAG:
 		mov[eax + 1688h], edi
-FLAG_DONE:
 		mov g_gameVals.isP1CPU, edi;
-		popfd
 		jmp[GetIsP1CPUJmpBackAddr]
 	}
 }

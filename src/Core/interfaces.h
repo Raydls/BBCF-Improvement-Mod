@@ -61,9 +61,6 @@ struct gameVals_t
 	byte* playerAvatarAcc2;
 
 	int isP1CPU;
-	int forceHumanPlayers; // set from the mod menu: write 0 instead of the game's CPU flag
-	int cpuHookCalls;      // how often the game set that flag
-	int cpuFlagOverridden; // how many of those were CPU flags we cleared
 
 	unsigned char* stageListMemory;
 	int *stageSelect_X;

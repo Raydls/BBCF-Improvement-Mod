@@ -133,7 +133,11 @@ public:
 	std::map<std::string, std::string> rememberedBots; // slot + character -> file
 	bool autoReplayLoaded = false;
 	bool botsTaunt = false; // by default a bot never presses taunt, even if the recording did
-	bool takeOverCpu = false;
+	// Versus: a side a bot plays is switched from the game's CPU to a person, so the two don't fight
+	bool takeOverCpuSides = true;
+	int sideValue[2] = { -1, -1 };      // what the game says now: 1 person, 0 CPU, -1 unknown
+	bool sideRestore[2] = { false, false };
+	void updateSideControl();
 	// Input probe: notes what each step of the input chain sees, for diagnosing side problems
 	bool probeActive = false;
 	std::vector<std::string> probeLines;

@@ -727,13 +727,16 @@ void MainWindow::DrawCBRAiSection() const
 			g_interfaces.cbrInterface.saveAutoReplay();
 		}
 
-		if (ImGui::Checkbox("Versus: CPU players count as people", &g_interfaces.cbrInterface.takeOverCpu)) {
+		if (ImGui::Checkbox("Versus: bots take over CPU sides", &g_interfaces.cbrInterface.takeOverCpuSides)) {
 			g_interfaces.cbrInterface.saveAutoReplay();
 		}
 		if (ImGui::IsItemHovered()) {
-			ImGui::SetTooltip("Experimental. Stops the game's CPU from fighting a bot for control of its side in Versus.\nTakes effect when the next match loads.");
+			ImGui::SetTooltip("In Versus, a side a bot is playing is switched from the game's CPU to a person,\nso the two don't fight for control. The CPU gets it back when the bot stops.");
 		}
-		ImGui::TextDisabled("CPU flag set %d times, %d were CPU", g_gameVals.cpuHookCalls, g_gameVals.cpuFlagOverridden);
+		{
+			auto name = [](int v) { return v == 1 ? "person" : (v == 0 ? "CPU" : "unknown"); };
+			ImGui::TextDisabled("P1: %s   P2: %s", name(g_interfaces.cbrInterface.sideValue[0]), name(g_interfaces.cbrInterface.sideValue[1]));
+		}
 		if (!g_interfaces.cbrInterface.probeActive) {
 			if (ImGui::Button("Start input probe")) { g_interfaces.cbrInterface.probeStart(); }
 			if (ImGui::IsItemHovered()) {

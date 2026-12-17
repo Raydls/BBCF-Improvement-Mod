@@ -8,7 +8,7 @@
 - Input probe: records what each step of the input chain sees, for tracking down side problems.
 - A bot keeps control of its side if the game's CPU tries to input too (experimental).
 - Bots no longer taunt, even if a recording did. Turn on Bots may taunt to allow it.
-- Versus: CPU players count as people (experimental), so a bot isn't fought for control of its side.
+- Versus: a side a bot plays is switched from the game's CPU to a person, so the two don't fight for control.
 - Combo timing now settles on what works instead of re-testing bad timings.
 - Combo routes accept several buttons, lowercase, and a heat requirement (`@50`). Unreadable lines are reported.
 - Match cost in a bot's Stats, to compare how well each side fits situations.
