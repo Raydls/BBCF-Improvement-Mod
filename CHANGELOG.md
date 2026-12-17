@@ -5,6 +5,9 @@
 - Select broken in Manage replays ticks mistakes such as idle or wrong-character recordings, and leaves odd but successful ones alone.
 - Replays are graded good, okay or weak from hits, hits taken, blocks, whiffs and self-learn ratings. Select weak and Merge use the same grade.
 - Save changes button in Manage replays.
+- Input probe: records what each step of the input chain sees, for tracking down side problems.
+- A bot keeps control of its side if the game's CPU tries to input too (experimental).
+- Bots no longer taunt, even if a recording did. Turn on Bots may taunt to allow it.
 - Versus: CPU players count as people (experimental), so a bot isn't fought for control of its side.
 - Combo timing now settles on what works instead of re-testing bad timings.
 - Combo routes accept several buttons, lowercase, and a heat requirement (`@50`). Unreadable lines are reported.

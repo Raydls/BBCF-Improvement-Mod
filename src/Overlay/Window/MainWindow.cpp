@@ -153,6 +153,19 @@ namespace {
 				}
 				ImGui::TreePop();
 			}
+			{
+				int source = cbr.controllerMemory[slot];
+				ImGui::TextDisabled(source >= 0 ? "Side driven by controller %d" : "Side not driven by a controller", source);
+			}
+			// Handy mid-match, once the bot is playing
+			if (!cbr.probeActive) {
+				if (ImGui::Button("Start input probe")) { cbr.probeStart(); }
+			}
+			else {
+				ImGui::Text("Probe recording... %d lines", static_cast<int>(cbr.probeLines.size()));
+				ImGui::SameLine();
+				if (ImGui::Button("Stop and save")) { cbr.probeFinish(); }
+			}
 			if (cbr.botFile[slot].empty()) {
 				ImGui::TextDisabled("Load or save a bot first");
 			}
@@ -721,6 +734,23 @@ void MainWindow::DrawCBRAiSection() const
 			ImGui::SetTooltip("Experimental. Stops the game's CPU from fighting a bot for control of its side in Versus.\nTakes effect when the next match loads.");
 		}
 		ImGui::TextDisabled("CPU flag set %d times, %d were CPU", g_gameVals.cpuHookCalls, g_gameVals.cpuFlagOverridden);
+		if (!g_interfaces.cbrInterface.probeActive) {
+			if (ImGui::Button("Start input probe")) { g_interfaces.cbrInterface.probeStart(); }
+			if (ImGui::IsItemHovered()) {
+				ImGui::SetTooltip("Records about 30 seconds of input steps to CBRsave\\probe.txt for diagnosing problems.\nStart it, begin a match, and play on.");
+			}
+		}
+		else {
+			ImGui::Text("Probe recording... %d lines", static_cast<int>(g_interfaces.cbrInterface.probeLines.size()));
+			ImGui::SameLine();
+			if (ImGui::Button("Stop and save")) { g_interfaces.cbrInterface.probeFinish(); }
+		}
+		if (ImGui::Checkbox("Bots may taunt", &g_interfaces.cbrInterface.botsTaunt)) {
+			g_interfaces.cbrInterface.saveAutoReplay();
+		}
+		if (ImGui::IsItemHovered()) {
+			ImGui::SetTooltip("Off by default: bots skip any taunt in their recordings, and new Strict recordings leave taunts out.");
+		}
 		if (ImGui::Checkbox("Strict Recording", &StrictFilter::enabled())) {
 			g_interfaces.cbrInterface.saveAutoReplay();
 		}

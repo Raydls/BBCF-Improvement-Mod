@@ -646,6 +646,8 @@ CbrGenerationError CbrReplayFile::makeFullCaseBase(AnnotatedReplay* ar, std::str
         ret = MakeCaseBase(&testCopy, charName, start, end, 0);
     }
     if (StrictFilter::enabled() && ret.errorCount == 0) {
+        // New recordings don't teach taunting
+        for (auto& value : input) { value &= ~256; }
         StrictFilter::apply(cbrCase, input);
     }
     return ret;

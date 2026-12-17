@@ -155,6 +155,12 @@ unsigned long long CbrData::recordedFollowUp(const std::string& starter) {
 }
 
 int CbrData::CBRcomputeNextAction(Metadata* curGamestate) {
+    int result = decideInput(curGamestate);
+    // Taunt is its own button bit
+    return noTaunts ? result & ~256 : result;
+}
+
+int CbrData::decideInput(Metadata* curGamestate) {
     int comboInput = 5;
     bool starterHit = combos.enabled && curGamestate->getHitThisFrame()[1];
     unsigned long long recorded = starterHit ? recordedFollowUp(curGamestate->getCurrentAction()[0]) : 0;

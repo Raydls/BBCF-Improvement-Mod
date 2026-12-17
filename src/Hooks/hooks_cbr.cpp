@@ -171,7 +171,18 @@ void __declspec(naked)SetPlayerName()
 	}
 }*/
 
+static int CBRLogicBody(int input, int hirarchy, int playerNr, int controllerNr, bool read, bool write, bool netplayMemory);
+
+// Wraps the real logic so a probe can note what went in and what came out
 int CBRLogic(int input, int hirarchy, int playerNr, int controllerNr, bool read, bool write, bool netplayMemory) {
+	int result = CBRLogicBody(input, hirarchy, playerNr, controllerNr, read, write, netplayMemory);
+	if (g_interfaces.cbrInterface.probeActive && playerNr >= 0 && playerNr <= 1) {
+		g_interfaces.cbrInterface.probeNote(input, result, hirarchy, playerNr, controllerNr, read, write, netplayMemory);
+	}
+	return result;
+}
+
+static int CBRLogicBody(int input, int hirarchy, int playerNr, int controllerNr, bool read, bool write, bool netplayMemory) {
 	if (playerNr < 0 || playerNr > 1) {
 		return input;
 	}
@@ -217,8 +228,13 @@ int CBRLogic(int input, int hirarchy, int playerNr, int controllerNr, bool read,
 		g_interfaces.cbrInterface.writeDepth[1] = -1;
 	}
 	g_interfaces.cbrInterface.executionOrder[hirarchy * 10 + playerNr] = true;
-	if (write && g_interfaces.cbrInterface.writeMemory[playerNr] != -1 && input == 5) {
-		input = g_interfaces.cbrInterface.writeMemory[playerNr];
+	if (write && g_interfaces.cbrInterface.writeMemory[playerNr] != -1) {
+		// Later in the chain the game's CPU can put its own input in. A bot that is
+		// playing this side keeps control, so its input is written back over it.
+		bool botDrives = !netplayMemory && (playerNr == 0 ? g_interfaces.cbrInterface.Replaying : g_interfaces.cbrInterface.ReplayingP2);
+		if (input == 5 || botDrives) {
+			input = g_interfaces.cbrInterface.writeMemory[playerNr];
+		}
 	}
 	bool readHere = g_interfaces.cbrInterface.readDepth[playerNr] == hirarchy && read;
 	bool writeHere = g_interfaces.cbrInterface.writeDepth[playerNr] == hirarchy && write;

@@ -1972,6 +1972,7 @@ void CbrInterface::loadAutoReplay() {
 		else if (key == "auto2") { autoReplay[1] = value == "1"; }
 		else if (key == "strict") { StrictFilter::enabled() = value == "1"; }
 		else if (key == "cpuhuman") { takeOverCpu = value == "1"; }
+		else if (key == "taunt") { botsTaunt = value == "1"; }
 		else if (key != "style1" && key != "style2") { rememberedBots[key] = value; }
 	}
 }
@@ -1984,6 +1985,7 @@ void CbrInterface::saveAutoReplay() {
 	out << "auto2\t" << (autoReplay[1] ? "1" : "0") << "\n";
 	out << "strict\t" << (StrictFilter::enabled() ? "1" : "0") << "\n";
 	out << "cpuhuman\t" << (takeOverCpu ? "1" : "0") << "\n";
+	out << "taunt\t" << (botsTaunt ? "1" : "0") << "\n";
 	for (const auto& bot : rememberedBots) {
 		out << bot.first << "\t" << bot.second << "\n";
 	}
@@ -1995,6 +1997,37 @@ void CbrInterface::rememberBot(int slot, const std::string& character, const std
 	saveAutoReplay();
 }
 
+void CbrInterface::probeStart() {
+	probeLines.clear();
+	probeLines.reserve(20000);
+	probeLines.push_back("n,frame,player,controller,depth,read,write,netplay,in,out,botP1,botP2,ctrlOfP1,ctrlOfP2,mode");
+	probeActive = true;
+}
+
+void CbrInterface::probeNote(int in, int out, int depth, int player, int controller, bool read, bool write, bool netplay) {
+	if (!probeActive) { return; }
+	char line[160];
+	std::snprintf(line, sizeof(line), "%d,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+		static_cast<int>(probeLines.size()),
+		g_gameVals.pFrameCount ? *g_gameVals.pFrameCount : 0u,
+		player, controller, depth, read, write, netplay, in, out,
+		Replaying, ReplayingP2, controllerMemory[0], controllerMemory[1],
+		g_gameVals.pGameMode ? *g_gameVals.pGameMode : -1);
+	probeLines.push_back(line);
+	if (probeLines.size() >= 20000) { probeFinish(); }
+}
+
+void CbrInterface::probeFinish() {
+	probeActive = false;
+	boost::system::error_code ec;
+	boost::filesystem::create_directory("CBRsave", ec);
+	std::ofstream out("CBRsave\\probe.txt");
+	for (const auto& line : probeLines) { out << line << "\n"; }
+	probeLines.clear();
+	std::lock_guard<std::mutex> lock(fileMutex);
+	fileMessages.push_back("Input probe saved to CBRsave\\probe.txt");
+}
+
 void CbrInterface::applyPersonality() {
 	loadAutoReplay();
 	g_gameVals.forceHumanPlayers = takeOverCpu && g_gameVals.pGameMode && *g_gameVals.pGameMode == GameMode_Versus;
@@ -2003,6 +2036,7 @@ void CbrInterface::applyPersonality() {
 	for (int slot = 0; slot < 2; ++slot) {
 		getCbrData(slot)->style = offline ? personality[slot] : 0;
 		getCbrData(slot)->guard = offline ? guard[slot] : 0;
+		getCbrData(slot)->noTaunts = !botsTaunt;
 		getCbrData(slot)->drive = offline ? drive[slot] : 0;
 
 		Learner& learner = getCbrData(slot)->learner;

@@ -99,6 +99,8 @@ public:
     std::vector<CbrReplayFile>* getReplayFiles();
     CbrReplayFile* getLastReplay();
     int CBRcomputeNextAction(Metadata*);
+    int decideInput(Metadata*);
+    bool noTaunts = true;
     int chooseInput(Metadata*);
     unsigned long long recordedFollowUp(const std::string& starter);
     int inverseInput(int);

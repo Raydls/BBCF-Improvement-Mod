@@ -132,7 +132,14 @@ public:
 	bool autoReplayConfirmed[2] = { false, false };
 	std::map<std::string, std::string> rememberedBots; // slot + character -> file
 	bool autoReplayLoaded = false;
-	bool takeOverCpu = false; // Versus: treat CPU players as people, so bots aren't fought for control
+	bool botsTaunt = false; // by default a bot never presses taunt, even if the recording did
+	bool takeOverCpu = false;
+	// Input probe: notes what each step of the input chain sees, for diagnosing side problems
+	bool probeActive = false;
+	std::vector<std::string> probeLines;
+	void probeStart();
+	void probeNote(int in, int out, int depth, int player, int controller, bool read, bool write, bool netplay);
+	void probeFinish(); // Versus: treat CPU players as people, so bots aren't fought for control
 	int personality[2] = { 0, 0 };
 	void applyPersonality();
 	// Round and match results for the bot stats

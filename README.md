@@ -106,6 +106,10 @@ Use numpad directions followed by one or more of A, B, C or D, such as `5BC`. Se
 
 In Versus against the game's CPU, the CPU can fight a bot for control of its side. Tick **Versus: CPU players count as people** in the menu outside a match, then start the match again. It's experimental. The line under it shows how many times the game set its CPU flag, and how many were CPU. If the second number stays at 0 in a match against the CPU, it isn't working. Training mode never has this problem.
 
+## Which side to put a bot on
+
+In Versus, the side your controller picks at character select is the one bots play best on. The other side belongs to the game's CPU, which can fight a bot for control. Pick the side your bot will use, or use Training, where this doesn't happen. A bot's **Stats** shows whether its side is driven by a controller.
+
 ## Bot stats
 
 Open **Stats** in a bot's profile to see rounds and matches won, hits landed and taken, blocks, whiffs and the last 20 rounds. Results with Self-learn on and off are listed separately. Stats count while the bot is replaying; rounds and matches count in Versus only.
