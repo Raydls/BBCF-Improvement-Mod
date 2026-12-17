@@ -45,7 +45,7 @@ In the menu outside a match:
 
 ## Fight a bot, or make bots fight
 
-1. Start **Training** or **Versus** and open **CBR AI**.
+1. Start **Training** or **Versus** (Versus needs two controllers) and open **CBR AI**.
 2. Under the side you want the bot on, press **Load** and pick its data.
 3. Press **Replaying**. Use **Replaying Both** for bot against bot.
 
@@ -102,13 +102,11 @@ Routes are in `CBRsave\Combos`, one file per character, such as `rg.txt` for Rag
 
 Use numpad directions followed by one or more of A, B, C or D, such as `5BC`. Separate moves with spaces. Start a line with `@50` to only use it with at least 50% heat, which suits supers. Lines starting with `#` are ignored, and lines that can't be read are reported in the bot's profile. A route must start with a normal move. Jump cancels and air moves aren't supported yet. Only Ragna comes with routes; write your own file for other characters.
 
-## Bots in Versus
+## Versus needs two controllers
 
-In Versus against the game's CPU, the CPU used to fight a bot for control of its side. With **Versus: bots take over CPU sides** on (the default), a side a bot is playing is switched from CPU to a person, and switched back when the bot stops. The line under the checkbox shows whether each side is currently a person or the CPU. You can pick any side at character select.
+In Versus, any side without a controller is played by the game's CPU, and the CPU interferes with a bot playing that side. The bot walks back and forth, jumps for no reason, or stands there. To use bots in Versus, connect **two controllers** and pick a side with each at character select, so neither side belongs to the CPU.
 
-## Which side to put a bot on
-
-In Versus, the side your controller picks at character select is the one bots play best on. The other side belongs to the game's CPU, which can fight a bot for control. Pick the side your bot will use, or use Training, where this doesn't happen. A bot's **Stats** shows whether its side is driven by a controller.
+In **Training**, one controller is enough. A bot can play either side there, and **Replaying Both** works for bot against bot.
 
 ## Bot stats
 
@@ -126,6 +124,7 @@ Open **Reversal Actions**, record one or more actions, then turn on **Reversal A
 ## Troubleshooting
 
 - **Bot doesn't move:** check that **Replays** is above 0 on that side and **Replaying** is on.
+- **Bot plays badly on one side in Versus:** that side probably has no controller. See *Versus needs two controllers*.
 - **"No saved bot yet":** load or save a bot for that character once.
 - **Styles feel the same:** the bot needs more varied data.
 - **Game won't start:** put your backed-up `dinput8.dll` back and open an issue.

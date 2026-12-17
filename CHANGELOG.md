@@ -1,19 +1,18 @@
 # Changelog
 
 ## v1.500
+
 ### Added
-- Select broken in Manage replays ticks mistakes such as idle or wrong-character recordings, and leaves odd but successful ones alone.
+- Combo routes: when a starter hits, the bot enters the rest of the route and learns which timing connects. Your recorded combo comes first; a route fills in when the recording has no follow-up or has missed twice in a row. Ragna comes with starting routes.
+- Routes accept several buttons, lowercase, and a heat requirement such as `@50`. Lines that can't be read are reported in the bot's profile.
 - Replays are graded good, okay or weak from hits, hits taken, blocks, whiffs and self-learn ratings. Select weak and Merge use the same grade.
+- Select broken in Manage replays ticks mistakes such as idle or wrong-character recordings, and leaves odd but successful ones alone.
 - Save changes button in Manage replays.
-- Input probe: records what each step of the input chain sees, for tracking down side problems.
-- A bot keeps control of its side if the game's CPU tries to input too (experimental).
 - Bots no longer taunt, even if a recording did. Turn on Bots may taunt to allow it.
-- Versus: a side a bot plays is switched from the game's CPU to a person, so the two don't fight for control.
-- Combo timing now settles on what works instead of re-testing bad timings.
-- Combo routes accept several buttons, lowercase, and a heat requirement (`@50`). Unreadable lines are reported.
-- Match cost in a bot's Stats, to compare how well each side fits situations.
-- Recorded combos come first; a route fills in when there's no follow-up or it has missed twice.
-- Combo routes: when a starter hits, the bot enters the rest of the route and learns the timing. Ragna comes with starting routes.
+
+### Changed
+- Combo timing settles on what works instead of re-testing bad timings.
+- Docs: Versus needs two controllers, because the game's CPU interferes with a bot on a side that has none.
 
 ### Fixed
 - Saving a bot under a new name turned off its learning and combo routes.

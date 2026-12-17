@@ -18,7 +18,6 @@
 #include <Game/gamestates.h>
 #include "StrictFilter.h"
 #include "ReplayStats.h"
-#include <Core/SideControl.h>
 #include <algorithm>
 
 
@@ -1972,8 +1971,7 @@ void CbrInterface::loadAutoReplay() {
 		if (key == "auto1") { autoReplay[0] = value == "1"; }
 		else if (key == "auto2") { autoReplay[1] = value == "1"; }
 		else if (key == "strict") { StrictFilter::enabled() = value == "1"; }
-		else if (key == "cpuside") { takeOverCpuSides = value == "1"; }
-		else if (key == "cpuhuman") { /* an older experiment */ }
+		else if (key == "cpuside" || key == "cpuhuman") { /* settings from removed experiments */ }
 		else if (key == "taunt") { botsTaunt = value == "1"; }
 		else if (key != "style1" && key != "style2") { rememberedBots[key] = value; }
 	}
@@ -1986,7 +1984,6 @@ void CbrInterface::saveAutoReplay() {
 	out << "auto1\t" << (autoReplay[0] ? "1" : "0") << "\n";
 	out << "auto2\t" << (autoReplay[1] ? "1" : "0") << "\n";
 	out << "strict\t" << (StrictFilter::enabled() ? "1" : "0") << "\n";
-	out << "cpuside\t" << (takeOverCpuSides ? "1" : "0") << "\n";
 	out << "taunt\t" << (botsTaunt ? "1" : "0") << "\n";
 	for (const auto& bot : rememberedBots) {
 		out << bot.first << "\t" << bot.second << "\n";
@@ -1999,62 +1996,8 @@ void CbrInterface::rememberBot(int slot, const std::string& character, const std
 	saveAutoReplay();
 }
 
-void CbrInterface::probeStart() {
-	probeLines.clear();
-	probeLines.reserve(20000);
-	probeLines.push_back("n,frame,player,controller,depth,read,write,netplay,in,out,botP1,botP2,ctrlOfP1,ctrlOfP2,mode");
-	probeActive = true;
-}
-
-void CbrInterface::probeNote(int in, int out, int depth, int player, int controller, bool read, bool write, bool netplay) {
-	if (!probeActive) { return; }
-	char line[160];
-	std::snprintf(line, sizeof(line), "%d,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
-		static_cast<int>(probeLines.size()),
-		g_gameVals.pFrameCount ? *g_gameVals.pFrameCount : 0u,
-		player, controller, depth, read, write, netplay, in, out,
-		Replaying, ReplayingP2, controllerMemory[0], controllerMemory[1],
-		g_gameVals.pGameMode ? *g_gameVals.pGameMode : -1);
-	probeLines.push_back(line);
-	if (probeLines.size() >= 20000) { probeFinish(); }
-}
-
-void CbrInterface::probeFinish() {
-	probeActive = false;
-	boost::system::error_code ec;
-	boost::filesystem::create_directory("CBRsave", ec);
-	std::ofstream out("CBRsave\\probe.txt");
-	for (const auto& line : probeLines) { out << line << "\n"; }
-	probeLines.clear();
-	std::lock_guard<std::mutex> lock(fileMutex);
-	fileMessages.push_back("Input probe saved to CBRsave\\probe.txt");
-}
-
-void CbrInterface::updateSideControl() {
-	bool versus = takeOverCpuSides && g_gameVals.pGameMode && *g_gameVals.pGameMode == GameMode_Versus;
-	bool botPlays[2] = { Replaying, ReplayingP2 };
-	for (int slot = 0; slot < 2; ++slot) {
-		int value = SideControl::read(slot);
-		sideValue[slot] = value;
-		// Only ever 0 or 1; anything else means this isn't the value we think it is
-		if (value != 0 && value != 1) { continue; }
-		if (versus && botPlays[slot] && value == 0) {
-			if (SideControl::write(slot, 1)) {
-				sideRestore[slot] = true;
-				sideValue[slot] = 1;
-			}
-		}
-		else if (sideRestore[slot] && !(versus && botPlays[slot])) {
-			// The bot stopped, so the CPU gets its side back
-			if (value == 1) { SideControl::write(slot, 0); }
-			sideRestore[slot] = false;
-		}
-	}
-}
-
 void CbrInterface::applyPersonality() {
 	loadAutoReplay();
-	updateSideControl();
 	// Styles are for offline play only
 	bool offline = isInMatch() && (*g_gameVals.pGameMode == GameMode_Versus || *g_gameVals.pGameMode == GameMode_Training);
 	for (int slot = 0; slot < 2; ++slot) {

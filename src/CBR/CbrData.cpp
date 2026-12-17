@@ -327,10 +327,6 @@ int CbrData::chooseInput(Metadata* curGamestate) {
         auto selectedCase = bestCaseSelectorFunc(caseSelector);
         bestReplayFile = &instantLearnReplay;
         bestComparison = selectedCase.compValue;
-        if (bestComparison < 100) {
-            matchCost = matchSamples == 0 ? bestComparison : matchCost * 0.97f + bestComparison * 0.03f;
-            ++matchSamples;
-        }
         bestReplay = selectedCase.replayIndex;
         bestCase = selectedCase.caseIndex;
         auto bestInstantLearn = selectedCase.instantLearn;

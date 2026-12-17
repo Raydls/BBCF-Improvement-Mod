@@ -130,13 +130,6 @@ namespace {
 			}
 			if (ImGui::TreeNode("Stats")) {
 				Learner& learner = cbr.getCbrData(slot)->learner;
-				{
-					CbrData* data = cbr.getCbrData(slot);
-					ImGui::Text("Match cost %.2f (%d picks)", data->matchCost, data->matchSamples);
-					if (ImGui::IsItemHovered()) {
-						ImGui::SetTooltip("How closely the moves it picks fit the situation. Lower is better.\nIf one side is much higher, that side is struggling to find a fit.");
-					}
-				}
 				for (const auto& line : learner.stats.lines()) {
 					ImGui::TextUnformatted(line.c_str());
 				}
@@ -152,19 +145,6 @@ namespace {
 					ImGui::EndPopup();
 				}
 				ImGui::TreePop();
-			}
-			{
-				int source = cbr.controllerMemory[slot];
-				ImGui::TextDisabled(source >= 0 ? "Side driven by controller %d" : "Side not driven by a controller", source);
-			}
-			// Handy mid-match, once the bot is playing
-			if (!cbr.probeActive) {
-				if (ImGui::Button("Start input probe")) { cbr.probeStart(); }
-			}
-			else {
-				ImGui::Text("Probe recording... %d lines", static_cast<int>(cbr.probeLines.size()));
-				ImGui::SameLine();
-				if (ImGui::Button("Stop and save")) { cbr.probeFinish(); }
 			}
 			if (cbr.botFile[slot].empty()) {
 				ImGui::TextDisabled("Load or save a bot first");
@@ -727,27 +707,6 @@ void MainWindow::DrawCBRAiSection() const
 			g_interfaces.cbrInterface.saveAutoReplay();
 		}
 
-		if (ImGui::Checkbox("Versus: bots take over CPU sides", &g_interfaces.cbrInterface.takeOverCpuSides)) {
-			g_interfaces.cbrInterface.saveAutoReplay();
-		}
-		if (ImGui::IsItemHovered()) {
-			ImGui::SetTooltip("In Versus, a side a bot is playing is switched from the game's CPU to a person,\nso the two don't fight for control. The CPU gets it back when the bot stops.");
-		}
-		{
-			auto name = [](int v) { return v == 1 ? "person" : (v == 0 ? "CPU" : "unknown"); };
-			ImGui::TextDisabled("P1: %s   P2: %s", name(g_interfaces.cbrInterface.sideValue[0]), name(g_interfaces.cbrInterface.sideValue[1]));
-		}
-		if (!g_interfaces.cbrInterface.probeActive) {
-			if (ImGui::Button("Start input probe")) { g_interfaces.cbrInterface.probeStart(); }
-			if (ImGui::IsItemHovered()) {
-				ImGui::SetTooltip("Records about 30 seconds of input steps to CBRsave\\probe.txt for diagnosing problems.\nStart it, begin a match, and play on.");
-			}
-		}
-		else {
-			ImGui::Text("Probe recording... %d lines", static_cast<int>(g_interfaces.cbrInterface.probeLines.size()));
-			ImGui::SameLine();
-			if (ImGui::Button("Stop and save")) { g_interfaces.cbrInterface.probeFinish(); }
-		}
 		if (ImGui::Checkbox("Bots may taunt", &g_interfaces.cbrInterface.botsTaunt)) {
 			g_interfaces.cbrInterface.saveAutoReplay();
 		}
