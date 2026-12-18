@@ -3,6 +3,7 @@
 ## v1.500
 
 ### Added
+- Every character comes with starting combo routes. A link can list candidate inputs and the bot learns which one connects, including Distortion Drive finishers.
 - Combo routes: when a starter hits, the bot enters the rest of the route and learns which timing connects. Your recorded combo comes first; a route fills in when the recording has no follow-up or has missed twice in a row. Ragna comes with starting routes.
 - Routes accept several buttons, lowercase, and a heat requirement such as `@50`. Lines that can't be read are reported in the bot's profile.
 - Replays are graded good, okay or weak from hits, hits taken, blocks, whiffs and self-learn ratings. Select weak and Merge use the same grade.

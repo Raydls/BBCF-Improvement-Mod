@@ -100,7 +100,7 @@ Routes are in `CBRsave\Combos`, one file per character, such as `rg.txt` for Rag
 5B 5C 214A 214D
 ```
 
-Use numpad directions followed by one or more of A, B, C or D, such as `5BC`. Separate moves with spaces. Start a line with `@50` to only use it with at least 50% heat, which suits supers. Lines starting with `#` are ignored, and lines that can't be read are reported in the bot's profile. A route must start with a normal move. Jump cancels and air moves aren't supported yet. Only Ragna comes with routes; write your own file for other characters.
+Use numpad directions followed by one or more of A, B, C or D, such as `5BC`. A link can list candidates separated by `|`, such as `236A|214A|623A`. The bot tries them and keeps the one that connects, so you don't have to know the exact input. The starting move can't have candidates. Separate moves with spaces. Start a line with `@50` to only use it with at least 50% heat, which suits supers. Lines starting with `#` are ignored, and lines that can't be read are reported in the bot's profile. A route must start with a normal move. Jump cancels and air moves aren't supported yet. Every character gets a starting file with common starter routes. Each one lists the usual special inputs as candidates, and a finisher route (`@50`) that tries the usual Distortion Drive inputs when you have heat. The bot works out which inputs actually connect for that character, which takes a few attempts per link. Ragna's file also has his own routes.
 
 ## Versus needs two controllers
 

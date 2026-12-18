@@ -29,6 +29,7 @@ struct ComboRunner {
 
 	// the combo in progress
 	int route = -1, step = 0, delay = 0, waiting = 0, age = 0;
+	int curAlt = 0; // which candidate of the current link is being tried
 	std::vector<int> queue;
 	std::string lastAction;
 	bool mirrored = false;
@@ -63,6 +64,15 @@ struct ComboRunner {
 		return out;
 	}
 
+	// A link can list candidates, such as 236A|214A|623A. The bot finds which one connects.
+	static std::vector<std::string> alternatives(const std::string& token) {
+		std::vector<std::string> out;
+		std::string part;
+		std::istringstream stream(token);
+		while (std::getline(stream, part, '|')) { out.push_back(part); }
+		return out;
+	}
+
 	static int mirror(int input) {
 		int direction = input % 16;
 		if (direction % 3 == 0) { input -= 2; }
@@ -70,31 +80,58 @@ struct ComboRunner {
 		return input;
 	}
 
-	std::string tallyKey(int candidate) const {
+	std::string tallyKey(int alt, int candidate) const {
 		std::string name;
 		for (const auto& move : routes[route]) { name += move + ","; }
-		return name + "|" + std::to_string(step) + "|" + std::to_string(candidate);
+		std::string key = name + "|" + std::to_string(step) + "|";
+		if (alt > 0) { key += "a" + std::to_string(alt) + ":"; } // first candidate keeps the old key format
+		return key + std::to_string(candidate);
 	}
 
-	// Try a spread of timings at first, then stick with what works and only
-	// test timings next to the best one
-	int pickDelay() {
+	// Try a spread of candidates and timings at first, then stick with what works
+	// and only test timings next to the best one
+	void pickLink(int& alt, int& pickedDelay) {
 		static const int coarse[] = { 1, 4, 7, 10, 14, 18 };
+		int alts = static_cast<int>(alternatives(routes[route][step]).size());
+		std::vector<int> tries(alts, 0);
 		int total = 0;
-		for (int d = 0; d <= 24; ++d) {
-			auto found = tallies.find(tallyKey(d));
-			if (found != tallies.end()) { total += found->second.tries; }
+		bool proven = false;
+		for (int a = 0; a < alts; ++a) {
+			for (int d = 0; d <= 24; ++d) {
+				auto found = tallies.find(tallyKey(a, d));
+				if (found == tallies.end()) { continue; }
+				tries[a] += found->second.tries;
+				total += found->second.tries;
+				if (found->second.tries >= 3 && found->second.good >= 2) { proven = true; }
+			}
 		}
-		if (total < 12) { return coarse[std::rand() % 6]; }
+		int least = 0;
+		for (int a = 1; a < alts; ++a) { if (tries[a] < tries[least]) { least = a; } }
 
-		int best = 1;
+		// Nothing is known to work yet, so give every candidate a few tries
+		bool exploring = alts > 1 ? (!proven && tries[least] < 3) : total < 12;
+		if (exploring) {
+			alt = least;
+			pickedDelay = coarse[std::rand() % 6];
+			return;
+		}
+
+		int bestAlt = 0, best = 1;
 		float bestRate = -1;
-		for (int d = 0; d <= 24; ++d) {
-			auto found = tallies.find(tallyKey(d));
-			if (found == tallies.end() || found->second.tries == 0) { continue; }
-			// A little in favor of earlier timings, which are less likely to drop
-			float rate = (found->second.good + 1.0f) / (found->second.tries + 2.0f) - 0.002f * d;
-			if (rate > bestRate) { bestRate = rate; best = d; }
+		for (int a = 0; a < alts; ++a) {
+			for (int d = 0; d <= 24; ++d) {
+				auto found = tallies.find(tallyKey(a, d));
+				if (found == tallies.end() || found->second.tries == 0) { continue; }
+				// A little in favor of earlier timings, which are less likely to drop
+				float rate = (found->second.good + 1.0f) / (found->second.tries + 2.0f) - 0.002f * d;
+				if (rate > bestRate) { bestRate = rate; bestAlt = a; best = d; }
+			}
+		}
+		// Now and then re-test the least tried candidate
+		if (alts > 1 && std::rand() % 100 < 6) {
+			alt = least;
+			pickedDelay = coarse[std::rand() % 6];
+			return;
 		}
 		int chance = bestRate >= 0.85f ? 3 : 12;
 		if (std::rand() % 100 < chance) {
@@ -103,7 +140,8 @@ struct ComboRunner {
 			if (best < 0) { best = 0; }
 			if (best > 24) { best = 24; }
 		}
-		return best;
+		alt = bestAlt;
+		pickedDelay = best;
 	}
 
 	void abort() { route = -1; queue.clear(); watching = false; followKey = 0; }
@@ -144,14 +182,14 @@ struct ComboRunner {
 	}
 
 	void finishLink(bool hit) {
-		Tally& t = tallies[tallyKey(delay)];
+		Tally& t = tallies[tallyKey(curAlt, delay)];
 		++t.tries;
 		if (hit) { ++t.good; }
 		dirty = true;
 	}
 
 	void nextLink() {
-		delay = pickDelay();
+		pickLink(curAlt, delay);
 		waiting = delay;
 		age = 0;
 		queue.clear();
@@ -217,7 +255,7 @@ struct ComboRunner {
 			--waiting;
 		}
 		else {
-			if (queue.empty() && age <= delay + 1) { queue = frames(routes[route][step]); }
+			if (queue.empty() && age <= delay + 1) { queue = frames(alternatives(routes[route][step])[curAlt]); }
 			if (!queue.empty()) {
 				input = queue.front();
 				queue.erase(queue.begin());
@@ -237,7 +275,13 @@ struct ComboRunner {
 		while (words >> move) {
 			if (move[0] == '#') { return; }
 			if (move[0] == '@') { heat = std::atoi(move.c_str() + 1); continue; }
-			if (frames(move).empty()) { readable = false; break; }
+			auto options = alternatives(move);
+			// The starter is the normal that hit, so it can't have candidates
+			if (options.empty() || (moves.empty() && options.size() > 1)) { readable = false; break; }
+			for (const auto& option : options) {
+				if (frames(option).empty()) { readable = false; }
+			}
+			if (!readable) { break; }
 			for (char& c : move) { c = static_cast<char>(std::toupper(static_cast<unsigned char>(c))); }
 			moves.push_back(move);
 		}
@@ -274,11 +318,22 @@ struct ComboRunner {
 		memory.clear();
 		attempts = completed = 0;
 
-		std::ifstream in(routeFile);
-		if (!in && !defaults.empty()) {
-			std::ofstream out(routeFile);
-			for (const auto& line : defaults) { out << line << '\n'; addRoute(line); }
+		std::vector<std::string> existing;
+		{
+			std::ifstream current(routeFile);
+			std::string text;
+			while (std::getline(current, text)) {
+				if (!text.empty() && text.back() == '\r') { text.pop_back(); }
+				existing.push_back(text);
+			}
 		}
+		// A file still holding Ragna's first four routes is upgraded; anything you edited stays
+		bool untouched = !defaults.empty() && existing == oldRagnaRoutes();
+		if ((existing.empty() || untouched) && !defaults.empty()) {
+			std::ofstream out(routeFile);
+			for (const auto& line : defaults) { out << line << '\n'; }
+		}
+		std::ifstream in(routeFile);
 		std::string line;
 		while (std::getline(in, line)) { addRoute(line); }
 
@@ -296,10 +351,31 @@ struct ComboRunner {
 		}
 	}
 
+	// Routes every character starts with. Special and super inputs differ per character,
+	// so each link lists the usual candidates and the bot learns which one connects.
 	static std::vector<std::string> defaultRoutes(const std::string& character) {
+		if (character.empty()) { return {}; }
+		const std::string special = "236A|236B|236C|214A|214B|214C|623A|623B|623C|214D|236D|623D";
+		const std::string super = "236236D|214214D|632146D|623623D|2141236D";
+		std::vector<std::string> lines = {
+			"# Starter normals into a special. Candidates are separated by |",
+			"2A 5B 5C " + special,
+			"5B 5C " + special,
+			"5A 5B 5C " + special,
+			"2B 5B 5C " + special,
+			"5B 5C 2C|6C|3C " + special,
+			"# Finishers with a Distortion Drive, only with at least 50% heat",
+			"@50 5B 5C " + super,
+			"@50 2A 5B 5C 2C|6C|3C " + super,
+		};
 		if (character == "rg") {
-			return { "5B 5C 214A 214D", "2A 5B 5C 214A 214D", "5B 5C 6A 214B", "5B 5C 2D 623D" };
+			lines.push_back("# Ragna specific");
+			for (const auto& line : oldRagnaRoutes()) { lines.push_back(line); }
 		}
-		return {};
+		return lines;
+	}
+
+	static std::vector<std::string> oldRagnaRoutes() {
+		return { "5B 5C 214A 214D", "2A 5B 5C 214A 214D", "5B 5C 6A 214B", "5B 5C 2D 623D" };
 	}
 };
