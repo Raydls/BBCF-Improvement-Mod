@@ -173,6 +173,12 @@ namespace {
 				ComboRunner& runner = cbr.getCbrData(slot)->combos;
 				ImGui::Text("Routes: %d", static_cast<int>(runner.routes.size()));
 				ImGui::Text("Finished %d of %d tries", runner.completed, runner.attempts);
+				if (ImGui::TreeNode("Routes so far")) {
+					auto lines = runner.summary(8);
+					if (lines.empty()) { ImGui::TextDisabled("None tried yet"); }
+					for (const auto& line : lines) { ImGui::TextUnformatted(line.c_str()); }
+					ImGui::TreePop();
+				}
 				int replaced = 0;
 				for (const auto& m : runner.memory) { replaced += m.second.follow >= 2; }
 				ImGui::Text("Recorded follow-ups replaced: %d", replaced);

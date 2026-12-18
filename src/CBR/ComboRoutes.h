@@ -3,6 +3,7 @@
 // It tries different timings for each link and keeps the ones that connect.
 #include <cctype>
 #include <cstdio>
+#include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <map>
@@ -80,12 +81,47 @@ struct ComboRunner {
 		return input;
 	}
 
+	// What works after a move is the same whichever route it appears in, so routes share it
 	std::string tallyKey(int alt, int candidate) const {
-		std::string name;
-		for (const auto& move : routes[route]) { name += move + ","; }
-		std::string key = name + "|" + std::to_string(step) + "|";
-		if (alt > 0) { key += "a" + std::to_string(alt) + ":"; } // first candidate keeps the old key format
+		std::string key = routes[route][step - 1] + ">" + routes[route][step] + "|";
+		if (alt > 0) { key += "a" + std::to_string(alt) + ":"; }
 		return key + std::to_string(candidate);
+	}
+
+	std::string routeName(int index) const {
+		std::string name = "R:";
+		for (const auto& move : routes[index]) { name += move + ","; }
+		return name;
+	}
+
+	// Routes that finish more often are used more. Untried ones count as even odds.
+	int pickRoute(const std::vector<int>& matches) {
+		if (std::rand() % 100 < 15) { return matches[std::rand() % matches.size()]; }
+		int best = matches[0];
+		float bestRate = -1;
+		for (int index : matches) {
+			Tally t = tallies[routeName(index)];
+			float rate = (t.good + 1.0f) / (t.tries + 2.0f) + (std::rand() % 100) / 10000.0f;
+			if (rate > bestRate) { bestRate = rate; best = index; }
+		}
+		return best;
+	}
+
+	// The routes tried so far, best first, for the menu
+	std::vector<std::string> summary(size_t most) const {
+		std::vector<std::pair<float, std::string>> ranked;
+		for (int i = 0; i < static_cast<int>(routes.size()); ++i) {
+			auto found = tallies.find(routeName(i));
+			if (found == tallies.end() || found->second.tries == 0) { continue; }
+			std::string text;
+			for (const auto& move : routes[i]) { text += move + " "; }
+			int pct = found->second.good * 100 / found->second.tries;
+			ranked.push_back({ -static_cast<float>(pct), text + " " + std::to_string(found->second.good) + "/" + std::to_string(found->second.tries) });
+		}
+		std::sort(ranked.begin(), ranked.end());
+		std::vector<std::string> out;
+		for (const auto& r : ranked) { if (out.size() < most) { out.push_back(r.second); } }
+		return out;
 	}
 
 	// Try a spread of candidates and timings at first, then stick with what works
@@ -102,14 +138,14 @@ struct ComboRunner {
 				if (found == tallies.end()) { continue; }
 				tries[a] += found->second.tries;
 				total += found->second.tries;
-				if (found->second.tries >= 3 && found->second.good >= 2) { proven = true; }
+				if (found->second.tries >= 2 && found->second.good >= 1) { proven = true; }
 			}
 		}
 		int least = 0;
 		for (int a = 1; a < alts; ++a) { if (tries[a] < tries[least]) { least = a; } }
 
-		// Nothing is known to work yet, so give every candidate a few tries
-		bool exploring = alts > 1 ? (!proven && tries[least] < 3) : total < 12;
+		// Nothing is known to work yet, so give every candidate a couple of tries
+		bool exploring = alts > 1 ? (!proven && tries[least] < 2) : total < 12;
 		if (exploring) {
 			alt = least;
 			pickedDelay = coarse[std::rand() % 6];
@@ -219,11 +255,12 @@ struct ComboRunner {
 				lastAction = action;
 				return false;
 			}
-			route = matches[std::rand() % matches.size()];
+			route = pickRoute(matches);
 			mirrored = facingLeft;
 			lastAction = action;
 			step = 1;
 			++attempts;
+			++tallies[routeName(route)].tries;
 			dirty = true;
 			nextLink();
 			input = 5;
@@ -237,6 +274,7 @@ struct ComboRunner {
 			lastAction = action;
 			if (++step >= static_cast<int>(routes[route].size())) {
 				++completed;
+				++tallies[routeName(route)].good;
 				routeResult(true);
 				abort();
 				return false;

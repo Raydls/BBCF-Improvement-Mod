@@ -21,6 +21,7 @@
 - Docs: Versus needs two controllers, because the game's CPU interferes with a bot on a side that has none.
 
 ### Fixed
+- Combo routes learned each link separately for every route and picked routes at random, so most attempts were spent re-learning. Routes now share what works and are chosen by how often they finish.
 - Styles counted an input with no direction as forward.
 - Saving a bot under a new name turned off its learning and combo routes.
 - Ticking Combo routes before loading a bot reset its other settings.
