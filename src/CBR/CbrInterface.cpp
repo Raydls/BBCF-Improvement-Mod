@@ -19,6 +19,7 @@
 #include "StrictFilter.h"
 #include "ReplayStats.h"
 #include <algorithm>
+#include <cstring>
 
 
 #define DebugPrint false
@@ -2005,6 +2006,7 @@ void CbrInterface::applyPersonality() {
 		getCbrData(slot)->guard = offline ? guard[slot] : 0;
 		getCbrData(slot)->noTaunts = !botsTaunt;
 		getCbrData(slot)->drive = offline ? drive[slot] : 0;
+		getCbrData(slot)->styleStrength = styleStrength[slot];
 
 		Learner& learner = getCbrData(slot)->learner;
 		// Two learners can't share one file, so P2 sits out if both sides use the same bot
@@ -2053,6 +2055,98 @@ void CbrInterface::carryOver(int slot) {
 	profilePending[slot] = true;
 }
 
+std::string CbrInterface::botName(int slot) {
+	CbrData* data = getCbrData(slot);
+	if (botFile[slot].empty()) {
+		return data->getReplayCount() > 0 ? "(not saved yet)" : "(none)";
+	}
+	std::string name = data->getPlayerName();
+	return name.empty() ? "(no name)" : name;
+}
+
+void CbrInterface::unloadBot(int slot) {
+	// Stop it, keep what it has learned, then empty the slot
+	EndCbrActivities(slot);
+	getCbrData(slot)->learner.save();
+	getCbrData(slot)->combos.save();
+	setCbrData(CbrData(), slot);
+	getCbrData(slot)->resetCbr();
+	botFile[slot] = "";
+	botCharacter[slot] = "";
+	botPalette[slot] = "";
+	guard[slot] = 0;
+	drive[slot] = 50;
+	styleStrength[slot] = 100;
+	learn[slot] = 0;
+	variety[slot] = 10;
+	comboRoutes[slot] = 0;
+	personality[slot] = 0;
+	profilePending[slot] = false;
+	paletteChanged[slot] = false;
+	// Otherwise the next match would load it again
+	autoReplay[slot] = false;
+	autoReplayApplied[slot] = false;
+	saveAutoReplay();
+}
+
+bool CbrInterface::renameBot(int slot, std::string newName) {
+	auto fail = [this](const std::string& why) {
+		std::lock_guard<std::mutex> lock(fileMutex);
+		fileMessages.push_back(why);
+		return false;
+	};
+	if (botFile[slot].empty()) { return fail("Save the bot first, then rename it."); }
+	for (char& c : newName) {
+		if (std::strchr("\\/:*?\"<>|", c)) { c = '_'; }
+	}
+	while (!newName.empty() && newName.back() == ' ') { newName.pop_back(); }
+	if (newName.empty()) { return fail("Type a name first."); }
+
+	CbrData* data = getCbrData(slot);
+	std::string oldPath = botFile[slot];
+	std::string newPath = makeFilenameCbr(newName, data->getCharName());
+	if (newPath == oldPath) { return true; }
+	try {
+		if (boost::filesystem::exists(newPath)) { return fail("A bot with that name already exists."); }
+		data->learner.save();
+		data->combos.save();
+
+		std::string oldName = data->getPlayerName();
+		data->setPlayerName(newName);
+		SaveCbrDataExperiment(*data);
+		if (!boost::filesystem::exists(newPath)) {
+			data->setPlayerName(oldName);
+			return fail("Could not rename the bot. The original was kept.");
+		}
+
+		// Everything that belongs to the bot follows it, and the old files go
+		for (const char* extension : { ".profile", ".learn", ".stats", ".combo" }) {
+			std::string from = oldPath + extension;
+			if (boost::filesystem::exists(from)) { boost::filesystem::rename(from, newPath + extension); }
+		}
+		boost::system::error_code ec;
+		boost::filesystem::remove(oldPath, ec);
+		boost::filesystem::remove(oldPath + ".bak", ec);
+		boost::filesystem::remove(metaDataFilepathRename(oldPath), ec);
+
+		botFile[slot] = newPath;
+		data->learner.path = newPath;
+		data->combos.path = newPath;
+		loadAutoReplay();
+		for (auto& remembered : rememberedBots) {
+			if (remembered.second == oldPath) { remembered.second = newPath; }
+		}
+		saveAutoReplay();
+		windowReload = true;
+		std::lock_guard<std::mutex> lock(fileMutex);
+		fileMessages.push_back("Renamed to " + newName);
+		return true;
+	}
+	catch (const std::exception&) {
+		return fail("Renaming failed. Check that the bot's files can be changed.");
+	}
+}
+
 void CbrInterface::saveProfile(int slot) {
 	if (botFile[slot].empty()) { return; }
 	BotProfile profile;
@@ -2060,6 +2154,7 @@ void CbrInterface::saveProfile(int slot) {
 	profile.style = personality[slot];
 	profile.guard = guard[slot];
 	profile.drive = drive[slot];
+	profile.strength = styleStrength[slot];
 	profile.learn = learn[slot];
 	profile.variety = variety[slot];
 	profile.combos = comboRoutes[slot];
@@ -2079,6 +2174,7 @@ BotProfile readBotProfile(const std::string& botPath) {
 		else if (key == "style") { profile.style = std::atoi(value.c_str()); }
 		else if (key == "guard") { profile.guard = std::atoi(value.c_str()); }
 		else if (key == "drive") { profile.drive = std::atoi(value.c_str()); }
+		else if (key == "strength") { profile.strength = std::atoi(value.c_str()); }
 		else if (key == "learn") { profile.learn = std::atoi(value.c_str()); }
 		else if (key == "variety") { profile.variety = std::atoi(value.c_str()); }
 		else if (key == "combos") { profile.combos = std::atoi(value.c_str()); }
@@ -2094,6 +2190,7 @@ void writeBotProfile(const std::string& botPath, const BotProfile& profile) {
 	out << "style\t" << profile.style << "\n";
 	out << "guard\t" << profile.guard << "\n";
 	out << "drive\t" << profile.drive << "\n";
+	out << "strength\t" << profile.strength << "\n";
 	out << "learn\t" << profile.learn << "\n";
 	out << "variety\t" << profile.variety << "\n";
 	out << "combos\t" << profile.combos << "\n";
@@ -2175,6 +2272,7 @@ void CbrInterface::applyProfiles() {
 		botPalette[slot] = "";
 		guard[slot] = 0;
 		drive[slot] = 50;
+		styleStrength[slot] = 100;
 		learn[slot] = 0;
 		comboRoutes[slot] = 0;
 		variety[slot] = 10;
@@ -2196,6 +2294,7 @@ void CbrInterface::applyProfiles() {
 		personality[slot] = profile.style;
 		guard[slot] = profile.guard;
 		drive[slot] = profile.drive;
+		styleStrength[slot] = profile.strength;
 		learn[slot] = profile.learn;
 		variety[slot] = profile.variety;
 		getCbrData(slot)->learner.load(botFile[slot]);
@@ -2244,7 +2343,7 @@ void CbrInterface::trackResults() {
 			for (int slot = 0; slot < 2; ++slot) {
 				if (!botPlaying[slot]) { continue; }
 				Learner& learner = getCbrData(slot)->learner;
-				learner.stats.addRound(learner.enabled, slot == winner);
+				learner.stats.addRound(learner.enabled, slot == winner, getCbrData(slot)->lastStyle);
 				learner.dirty = true;
 				learner.save();
 			}

@@ -19,8 +19,10 @@ struct BotStats {
 	};
 	Record record[2];
 	std::string recent; // latest rounds, W or L
+	int styleWon[8] = {}, styleLost[8] = {}; // rounds by the style in use, see Personality::Style
 
-	void addRound(bool learning, bool won) {
+	void addRound(bool learning, bool won, int style = 0) {
+		if (style >= 0 && style < 8) { (won ? styleWon[style] : styleLost[style])++; }
 		(won ? record[learning].roundsWon : record[learning].roundsLost)++;
 		recent += won ? 'W' : 'L';
 		if (recent.size() > 20) { recent.erase(0, recent.size() - 20); }
@@ -46,6 +48,13 @@ struct BotStats {
 			out.push_back("  Blocks " + std::to_string(r.blocks) + " (" + std::to_string(attacks ? r.blocks * 100 / attacks : 0) + "% of attacks)");
 			out.push_back("  Whiffs " + std::to_string(r.whiffs));
 		}
+		static const char* const styleNames[] = { "Normal", "Random", "Auto", "Aggressive", "Careful", "Counter", "Zoning", "Defense" };
+		bool anyStyle = false;
+		for (int s = 0; s < 8; ++s) {
+			if (styleWon[s] + styleLost[s] == 0) { continue; }
+			if (!anyStyle) { out.push_back("Rounds by style"); anyStyle = true; }
+			out.push_back(ratio((std::string("  ") + styleNames[s]).c_str(), styleWon[s], styleLost[s]));
+		}
 		if (!recent.empty()) {
 			int won = 0;
 			for (char c : recent) { won += c == 'W'; }
@@ -62,7 +71,19 @@ struct BotStats {
 			in >> r.roundsWon >> r.roundsLost >> r.matchesWon >> r.matchesLost >> r.hits >> r.taken >> r.blocks >> r.whiffs;
 		}
 		if (!in) { *this = BotStats(); return; }
-		in >> recent;
+		// "-" stands in for an empty list so the next entry can't be mistaken for it
+		std::string token;
+		if (in >> token) {
+			if (token != "styles") {
+				recent = token == "-" ? "" : token;
+				token.clear();
+				in >> token;
+			}
+			if (token == "styles") {
+				for (int s = 0; s < 8; ++s) { in >> styleWon[s] >> styleLost[s]; }
+				if (!in) { for (int s = 0; s < 8; ++s) { styleWon[s] = styleLost[s] = 0; } }
+			}
+		}
 	}
 
 	void save(const std::string& botPath) const {
@@ -71,7 +92,10 @@ struct BotStats {
 			out << r.roundsWon << ' ' << r.roundsLost << ' ' << r.matchesWon << ' ' << r.matchesLost << ' '
 				<< r.hits << ' ' << r.taken << ' ' << r.blocks << ' ' << r.whiffs << '\n';
 		}
-		out << recent << '\n';
+		out << (recent.empty() ? "-" : recent) << '\n';
+		out << "styles";
+		for (int s = 0; s < 8; ++s) { out << ' ' << styleWon[s] << ' ' << styleLost[s]; }
+		out << '\n';
 	}
 };
 

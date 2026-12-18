@@ -58,13 +58,22 @@ Pick a **Style** for each side (Training and Versus). A style makes moves that d
 | Style | What it favors |
 |---|---|
 | Normal | Plain imitation |
-| Aggressive | Attacking, not backing off |
-| Careful | Not rushing in or swinging up close |
-| Counter | Waiting, then attacking when attacked |
+| Aggressive | Attacking, not backing off. More proactive. |
+| Careful | Not rushing in or swinging up close. A little more guarding. |
+| Counter | Waiting, then attacking when attacked. More guarding. |
 | Zoning | Attacking from range |
-| Defense | Blocking and holding back |
-| Auto | Aggressive when behind on health, Careful when ahead |
+| Defense | Blocking and holding back. Much more guarding. |
+| Auto | Aggressive when behind on health, Careful when ahead, with a buffer so it doesn't flip |
 | Random | One of the five fighting styles, rerolled when the bot resets |
+
+- **Style strength** sets how much the style counts. Lower is subtler.
+- A style also nudges the **Guard %** and **Proactive %** sliders, so Defense guards more and Aggressive is more proactive.
+- With Random or Auto, the line **Playing as** shows the style in use right now.
+- A bot's **Stats** list rounds won and lost for each style it has used.
+
+## The bot in each slot
+
+Each side shows the bot's name with **Rename** and **Unload**. Rename moves all of the bot's files and settings to the new name. Unload empties the slot, keeps what the bot learned, and turns off Auto Replay for that side so it doesn't come back next match.
 
 ## Bot profiles
 

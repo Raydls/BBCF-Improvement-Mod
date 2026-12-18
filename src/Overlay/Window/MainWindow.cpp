@@ -39,10 +39,66 @@ MainWindow::MainWindow(const std::string& windowTitle, bool windowClosable, Wind
 }
 
 namespace {
+	// Who is in this slot, with a way to rename or remove it
+	void ShowSlotBot(int slot) {
+		auto& cbr = g_interfaces.cbrInterface;
+		static char renameBuffer[2][64] = { "", "" };
+		std::string name = cbr.botName(slot);
+		ImGui::PushID(300 + slot);
+		ImGui::Text("Bot: %s", name.c_str());
+		bool hasBot = !cbr.botFile[slot].empty() || cbr.getCbrData(slot)->getReplayCount() > 0;
+		if (hasBot) {
+			ImGui::SameLine();
+			if (ImGui::SmallButton("Rename")) {
+				strncpy_s(renameBuffer[slot], name.c_str()[0] == '(' ? "" : name.c_str(), _TRUNCATE);
+				ImGui::OpenPopup("rename_bot");
+			}
+			ImGui::SameLine();
+			if (ImGui::SmallButton("Unload")) { ImGui::OpenPopup("unload_bot"); }
+		}
+		if (ImGui::BeginPopup("rename_bot")) {
+			ImGui::PushItemWidth(150);
+			ImGui::InputText("New name", renameBuffer[slot], IM_ARRAYSIZE(renameBuffer[slot]));
+			ImGui::PopItemWidth();
+			if (ImGui::Button("Rename") && cbr.renameBot(slot, renameBuffer[slot])) {
+				ImGui::CloseCurrentPopup();
+			}
+			ImGui::EndPopup();
+		}
+		if (ImGui::BeginPopup("unload_bot")) {
+			ImGui::Text("Take this bot out of the slot?");
+			if (cbr.botFile[slot].empty()) { ImGui::TextDisabled("It isn't saved, so it will be lost."); }
+			if (ImGui::Button("Yes, unload")) {
+				cbr.unloadBot(slot);
+				ImGui::CloseCurrentPopup();
+			}
+			ImGui::EndPopup();
+		}
+		ImGui::PopID();
+	}
+
+	// Strength of the style, and which style is actually in use for Random and Auto
+	void ShowStyleExtras(int slot) {
+		auto& cbr = g_interfaces.cbrInterface;
+		if (cbr.personality[slot] == 0) { return; }
+		ImGui::PushID(400 + slot);
+		ImGui::PushItemWidth(110);
+		if (ImGui::SliderInt("Style strength", &cbr.styleStrength[slot], 0, 100)) { cbr.saveProfile(slot); }
+		ImGui::PopItemWidth();
+		if (ImGui::IsItemHovered()) {
+			ImGui::SetTooltip("How strongly the style counts. Lower is subtler.\nThe style also nudges Guard and Proactive: Defense guards more, Aggressive is more proactive.");
+		}
+		if (cbr.personality[slot] == Personality::Random || cbr.personality[slot] == Personality::Auto) {
+			ImGui::TextDisabled("Playing as: %s", Personality::styleName(cbr.getCbrData(slot)->lastStyle));
+		}
+		ImGui::PopID();
+	}
+
 	void ShowBotProfile(int slot) {
 		auto& cbr = g_interfaces.cbrInterface;
 		auto& player = slot == 0 ? g_interfaces.player1 : g_interfaces.player2;
 		if (player.IsCharDataNullPtr() || !g_interfaces.pPaletteManager) { return; }
+		ShowSlotBot(slot);
 		ImGui::PushID(100 + slot);
 		if (ImGui::TreeNode("Bot profile")) {
 			auto character = static_cast<CharIndex>(player.GetData()->charIndex);
@@ -753,6 +809,7 @@ void MainWindow::DrawCBRAiSection() const
 		if (ImGui::IsItemHovered()) {
 			ImGui::SetTooltip("Offline only. Favors moves in the bot's data that fit this style.\nIt can't add moves the bot never recorded.");
 		}
+		ShowStyleExtras(0);
 		ShowBotProfile(0);
 		ShowReplayManager(0);
 		if (ImGui::Checkbox("Auto Replay##auto0", &g_interfaces.cbrInterface.autoReplay[0])) {
@@ -884,6 +941,7 @@ void MainWindow::DrawCBRAiSection() const
 		if (ImGui::IsItemHovered()) {
 			ImGui::SetTooltip("Offline only. Favors moves in the bot's data that fit this style.\nIt can't add moves the bot never recorded.");
 		}
+		ShowStyleExtras(1);
 		ShowBotProfile(1);
 		ShowReplayManager(1);
 		if (ImGui::Checkbox("Auto Replay##auto1", &g_interfaces.cbrInterface.autoReplay[1])) {

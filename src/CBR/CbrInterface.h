@@ -19,6 +19,7 @@ struct BotProfile {
 	int style = 0;
 	int guard = 0;
 	int drive = 50;
+	int strength = 100;
 	int learn = 0;
 	int variety = 10;
 	int combos = 0;
@@ -144,6 +145,7 @@ public:
 	bool profilePending[2] = { false, false };
 	int guard[2] = { 0, 0 };
 	int drive[2] = { 50, 50 };
+	int styleStrength[2] = { 100, 100 };
 	int learn[2] = { 0, 0 };
 	int variety[2] = { 10, 10 };
 	int comboRoutes[2] = { 0, 0 };
@@ -160,6 +162,10 @@ public:
 	void saveProfile(int slot);
 	// Takes ratings, stats and combo timings along when a bot is saved
 	void carryOver(int slot);
+	// The bot in a slot: its name, taking it out, and renaming it
+	std::string botName(int slot);
+	void unloadBot(int slot);
+	bool renameBot(int slot, std::string newName);
 	void applyProfiles();
 	// Bots saved by auto record, waiting to be remembered
 	std::vector<std::pair<int, std::pair<std::string, std::string>>> pendingBots;

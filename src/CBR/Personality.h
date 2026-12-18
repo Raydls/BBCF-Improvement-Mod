@@ -11,17 +11,36 @@ namespace Personality {
 	const char* const comboItems = "Normal\0Random\0Auto\0Aggressive\0Careful\0Counter\0Zoning\0Defense\0";
 	const int farDistance = 460000; // about half a screen
 
-	// Turns Random and Auto into the style to use right now
-	inline int resolve(int style, int rolled, Metadata* now) {
+	inline const char* styleName(int style) {
+		static const char* const names[] = { "Normal", "Random", "Auto", "Aggressive", "Careful", "Counter", "Zoning", "Defense" };
+		return style >= 0 && style <= Defense ? names[style] : "Normal";
+	}
+
+	// Turns Random and Auto into the style to use right now. Auto only switches back
+	// once the lead has clearly changed, so it doesn't flip at the edge.
+	inline int resolve(int style, int rolled, Metadata* now, int* autoState = nullptr) {
 		if (style == Random) { return rolled; }
 		if (style == Auto) {
 			int lead = now->healthMeter[0] - now->healthMeter[1];
-			if (lead < -2000) { return Aggressive; }
-			if (lead > 2000) { return Careful; }
-			return Normal;
+			int state = autoState ? *autoState : Normal;
+			if (state == Aggressive && lead > -1000) { state = Normal; }
+			if (state == Careful && lead < 1000) { state = Normal; }
+			if (state == Normal) {
+				if (lead < -2000) { state = Aggressive; }
+				else if (lead > 2000) { state = Careful; }
+			}
+			if (autoState) { *autoState = state; }
+			return state;
 		}
 		return style;
 	}
+
+	// A style also nudges the sliders, so Defense guards more and Aggressive is more proactive
+	inline int guardBonus(int style) {
+		return style == Defense ? 30 : style == Counter ? 15 : style == Careful ? 10 : 0;
+	}
+	inline int driveBonus(int style) { return style == Aggressive ? 30 : 0; }
+	inline int clampPercent(int value) { return value < 0 ? 0 : (value > 100 ? 100 : value); }
 
 	// Extra cost for passive play: walking back, standing still, plain walking
 	inline float passiveCost(int drive, Metadata* now, CbrReplayFile& replay, int caseIndex) {
@@ -66,7 +85,8 @@ namespace Personality {
 				if (direction % 3 == 0) { direction -= 2; }
 				else if (direction % 3 == 1) { direction += 2; }
 			}
-			bool isForward = direction % 3 == 0;
+			// 0 means no direction was held, which isn't forward
+			bool isForward = direction != 0 && direction % 3 == 0;
 			bool isBack = direction % 3 == 1;
 			bool barrier = isBack && (input & 48) == 48;
 			if ((input & 240) != 0 && !barrier) { attack = true; }
@@ -102,8 +122,8 @@ namespace Personality {
 		return cost * 0.35f;
 	}
 
-	inline float penalty(int style, int drive, Metadata* now, CbrReplayFile& replay, int caseIndex) {
-		float cost = styleCost(style, now, replay, caseIndex);
+	inline float penalty(int style, int drive, int strength, Metadata* now, CbrReplayFile& replay, int caseIndex) {
+		float cost = styleCost(style, now, replay, caseIndex) * strength / 100.0f;
 		// The patient styles are meant to hang back
 		if (style == Normal || style == Aggressive) {
 			cost += passiveCost(drive, now, replay, caseIndex);

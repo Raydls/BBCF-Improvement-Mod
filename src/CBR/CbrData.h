@@ -42,6 +42,9 @@ public:
     // Play style, not saved in the bot file
     int style = 0;
     int rolledStyle = 0;
+    int styleStrength = 100; // how strongly the style counts, 0 to 100
+    int lastStyle = 0;       // the style in use right now, after Random and Auto are settled
+    int autoState = 0;
     // Per bot, so two bots can't share each other's state
     bool transitionWaiting = false;
     size_t transitionState = 0;

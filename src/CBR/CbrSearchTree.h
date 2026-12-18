@@ -150,6 +150,7 @@ public:
         bool instantLearnSameReplay = false;
         int style = 0;
         int drive = 0;
+        int strength = 100;
         Learner* learner = nullptr;
     };
     void searchSimilarNode(int& comparisonNr, Metadata* curGamestate, std::vector<CbrReplayFile>& replayFilesIn, int y, int x, candidateNode& bestCandidate, std::vector<candidateNode>& unexploredCandidates, std::vector<float>& treeRadius, costWeights& costs, std::array<float, 200>& curCosts, bestCaseSelector& caseSelector, replaySystemData& rsd) {
@@ -179,7 +180,7 @@ public:
 
         //Extra checks which disqualify a case from beeing picked, not used for the algorithm but used to not choose a case as best.
         float dissExtra = comparisonFunctionQuick(curGamestate, caseGamestate, caseReplay, caseData, replayIndex, caseIndex, false, curCosts, rsd.framesActive, rsd.activeReplay, rsd.activeCase, rsd.instantLearnSameReplay);
-        dissExtra += Personality::penalty(rsd.style, rsd.drive, curGamestate, caseReplay, caseIndex);
+        dissExtra += Personality::penalty(rsd.style, rsd.drive, rsd.strength, curGamestate, caseReplay, caseIndex);
         if (rsd.learner) { dissExtra += rsd.learner->cost(caseReplay, caseIndex); }
 
         if (((replayIndex != 0 || caseIndex != 0) || y == tree.size() - 1) && bestCandidate.similarity + maxRandomDiff >= dissimilarity + dissExtra) {
@@ -241,7 +242,7 @@ public:
 
         //Extra checks which disqualify a case from beeing picked, not used for the algorithm but used to not choose a case as best.
         float dissExtra = comparisonFunctionQuick(curGamestate, caseGamestate, caseReplay, caseData, replayIndex, caseIndex, false, curCosts, rsd.framesActive, rsd.activeReplay, rsd.activeCase, rsd.instantLearnSameReplay);
-        dissExtra += Personality::penalty(rsd.style, rsd.drive, curGamestate, caseReplay, caseIndex);
+        dissExtra += Personality::penalty(rsd.style, rsd.drive, rsd.strength, curGamestate, caseReplay, caseIndex);
         if (rsd.learner) { dissExtra += rsd.learner->cost(caseReplay, caseIndex); }
 
         if (((replayIndex != 0 || caseIndex != 0) || y == tree.size() - 1) && bestCandidate.similarity > dissimilarity + dissExtra) {

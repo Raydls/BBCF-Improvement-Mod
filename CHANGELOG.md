@@ -3,6 +3,9 @@
 ## v1.500
 
 ### Added
+- Rename and Unload for the bot in each slot, with its name shown.
+- Style strength, and Playing as for Random and Auto.
+- Rounds won and lost by style in a bot's Stats.
 - Every character comes with starting combo routes. A link can list candidate inputs and the bot learns which one connects, including Distortion Drive finishers.
 - Combo routes: when a starter hits, the bot enters the rest of the route and learns which timing connects. Your recorded combo comes first; a route fills in when the recording has no follow-up or has missed twice in a row. Ragna comes with starting routes.
 - Routes accept several buttons, lowercase, and a heat requirement such as `@50`. Lines that can't be read are reported in the bot's profile.
@@ -12,10 +15,13 @@
 - Bots no longer taunt, even if a recording did. Turn on Bots may taunt to allow it.
 
 ### Changed
+- A style now nudges Guard % and Proactive %: Defense and Counter guard more, Aggressive is more proactive.
+- Auto only switches style once the health lead has clearly changed.
 - Combo timing settles on what works instead of re-testing bad timings.
 - Docs: Versus needs two controllers, because the game's CPU interferes with a bot on a side that has none.
 
 ### Fixed
+- Styles counted an input with no direction as forward.
 - Saving a bot under a new name turned off its learning and combo routes.
 - Ticking Combo routes before loading a bot reset its other settings.
 - Replay ticks carried over to another bot.

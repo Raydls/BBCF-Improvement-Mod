@@ -66,6 +66,7 @@ namespace {
 			}
 		}
 		changed |= ImGui::Combo("Style", &profile.style, Personality::comboItems);
+		if (profile.style != 0) { changed |= ImGui::SliderInt("Style strength", &profile.strength, 0, 100); }
 		changed |= ImGui::SliderInt("Guard %", &profile.guard, 0, 100);
 		changed |= ImGui::SliderInt("Proactive %", &profile.drive, 0, 100);
 		bool learning = profile.learn != 0;
