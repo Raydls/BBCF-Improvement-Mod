@@ -12,6 +12,81 @@
 #include <vector>
 
 struct ComboRunner {
+	// Practice: walks up to the dummy, throws a starter, runs a route, and starts over
+	struct Drill {
+		int range = 150000; // how close to stand before throwing a starter
+		int settle = 0, wait = 0;
+		std::vector<int> queue;
+		int attemptsAtThrow = -1;
+		int thrown = 0, landed = 0, whiffed = 0;
+		bool throwing = false;
+
+		void reset() { queue.clear(); settle = wait = 0; attemptsAtThrow = -1; throwing = false; }
+
+		// True while the drill is driving the bot
+		bool step(const std::vector<std::string>& starters, bool selfFree, bool selfBusy, bool oppFree,
+			int distance, bool facingLeft, int routeAttempts, int& input) {
+			if (selfBusy) { reset(); return false; } // hurt or blocking: the normal logic takes over
+			if (!queue.empty()) {
+				input = queue.front();
+				queue.erase(queue.begin());
+				if (facingLeft) { input = mirror(input); }
+				return true;
+			}
+			input = 5;
+			if (!selfFree) { return true; } // still recovering
+			if (throwing) {
+				// The starter is over. If no route began, it missed, so stand closer next time.
+				throwing = false;
+				if (routeAttempts == attemptsAtThrow) { ++whiffed; range = range > 72000 ? range - 12000 : 60000; }
+				else { ++landed; range = range < 199500 ? range + 500 : 200000; }
+				settle = 0;
+			}
+			if (!oppFree && wait < 240) { ++wait; return true; }
+			wait = 0;
+			if (settle < 20) { ++settle; return true; }
+			if (distance > range) { input = facingLeft ? 4 : 6; return true; }
+			if (starters.empty()) { return false; }
+			queue = frames(starters[std::rand() % starters.size()]);
+			attemptsAtThrow = routeAttempts;
+			throwing = true;
+			++thrown;
+			return true;
+		}
+	};
+	Drill drill;
+	bool practice = false;      // set from the menu, Training only
+	int practiceTarget = 90;    // stop once the last 30 tries reach this percent
+	bool practiceDone = false;
+	std::vector<char> recent;   // the last 30 finished tries, 1 for a full combo
+
+	void noteResult(bool finished) {
+		recent.push_back(finished ? 1 : 0);
+		if (recent.size() > 30) { recent.erase(recent.begin()); }
+		if (practice && recent.size() >= 30 && recentPercent() >= practiceTarget) { practiceDone = true; }
+	}
+	int recentPercent() const {
+		if (recent.empty()) { return 0; }
+		int good = 0;
+		for (char r : recent) { good += r; }
+		return good * 100 / static_cast<int>(recent.size());
+	}
+
+	// The normals the routes start with
+	std::vector<std::string> starters() const {
+		std::vector<std::string> out;
+		for (const auto& route : routes) {
+			if (route.size() > 1 && std::find(out.begin(), out.end(), route[0]) == out.end()) { out.push_back(route[0]); }
+		}
+		return out;
+	}
+
+	bool drive(bool selfFree, bool selfBusy, bool oppFree, int distance, bool facingLeft, int& input) {
+		if (!practice || !enabled) { drill.reset(); return false; }
+		if (route >= 0 || watching) { return false; }
+		return drill.step(starters(), selfFree, selfBusy, oppFree, distance, facingLeft, attempts, input);
+	}
+
 	struct Tally { int tries = 0, good = 0; };
 	std::vector<std::vector<std::string>> routes;
 	std::vector<int> needsHeat; // percent of heat a route needs, per route
@@ -88,6 +163,11 @@ struct ComboRunner {
 		return key + std::to_string(candidate);
 	}
 
+	// Whether a candidate is a real move for this character, wherever it is used
+	std::string altKey(int alt) const {
+		return "A:" + routes[route][step] + "|" + std::to_string(alt);
+	}
+
 	std::string routeName(int index) const {
 		std::string name = "R:";
 		for (const auto& move : routes[index]) { name += move + ","; }
@@ -124,50 +204,55 @@ struct ComboRunner {
 		return out;
 	}
 
-	// Try a spread of candidates and timings at first, then stick with what works
-	// and only test timings next to the best one
+	// Candidates are judged across every link that lists them, timings per link. Early timings
+	// come first because a cancel works as soon as the hit lands.
 	void pickLink(int& alt, int& pickedDelay) {
-		static const int coarse[] = { 1, 4, 7, 10, 14, 18 };
+		static const int early[] = { 1, 2, 3, 5, 7, 10 };
 		int alts = static_cast<int>(alternatives(routes[route][step]).size());
-		std::vector<int> tries(alts, 0);
-		int total = 0;
+		std::vector<int> tries(alts, 0), good(alts, 0);
 		bool proven = false;
 		for (int a = 0; a < alts; ++a) {
-			for (int d = 0; d <= 24; ++d) {
-				auto found = tallies.find(tallyKey(a, d));
-				if (found == tallies.end()) { continue; }
-				tries[a] += found->second.tries;
-				total += found->second.tries;
-				if (found->second.tries >= 2 && found->second.good >= 1) { proven = true; }
-			}
+			auto found = tallies.find(altKey(a));
+			if (found == tallies.end()) { continue; }
+			tries[a] = found->second.tries;
+			good[a] = found->second.good;
+			if (tries[a] >= 2 && good[a] >= 1) { proven = true; }
 		}
 		int least = 0;
 		for (int a = 1; a < alts; ++a) { if (tries[a] < tries[least]) { least = a; } }
 
-		// Nothing is known to work yet, so give every candidate a couple of tries
-		bool exploring = alts > 1 ? (!proven && tries[least] < 2) : total < 12;
-		if (exploring) {
-			alt = least;
-			pickedDelay = coarse[std::rand() % 6];
-			return;
-		}
-
-		int bestAlt = 0, best = 1;
-		float bestRate = -1;
-		for (int a = 0; a < alts; ++a) {
-			for (int d = 0; d <= 24; ++d) {
-				auto found = tallies.find(tallyKey(a, d));
-				if (found == tallies.end() || found->second.tries == 0) { continue; }
-				// A little in favor of earlier timings, which are less likely to drop
-				float rate = (found->second.good + 1.0f) / (found->second.tries + 2.0f) - 0.002f * d;
-				if (rate > bestRate) { bestRate = rate; bestAlt = a; best = d; }
+		alt = 0;
+		if (alts > 1) {
+			if ((!proven && tries[least] < 2) || std::rand() % 100 < 6) {
+				alt = least; // not known yet, or a re-test now and then
+			}
+			else {
+				float bestRate = -1;
+				for (int a = 0; a < alts; ++a) {
+					// Earlier candidates are the more common inputs, so they win ties
+					float rate = (good[a] + 1.0f) / (tries[a] + 2.0f) - 0.0005f * a;
+					if (rate > bestRate) { bestRate = rate; alt = a; }
+				}
 			}
 		}
-		// Now and then re-test the least tried candidate
-		if (alts > 1 && std::rand() % 100 < 6) {
-			alt = least;
-			pickedDelay = coarse[std::rand() % 6];
+
+		int total = 0;
+		for (int d = 0; d <= 24; ++d) {
+			auto found = tallies.find(tallyKey(alt, d));
+			if (found != tallies.end()) { total += found->second.tries; }
+		}
+		if (total < 6) {
+			pickedDelay = early[std::rand() % 6];
 			return;
+		}
+		int best = 1;
+		float bestRate = -1;
+		for (int d = 0; d <= 24; ++d) {
+			auto found = tallies.find(tallyKey(alt, d));
+			if (found == tallies.end() || found->second.tries == 0) { continue; }
+			// A little in favor of earlier timings, which are less likely to drop
+			float rate = (found->second.good + 1.0f) / (found->second.tries + 2.0f) - 0.002f * d;
+			if (rate > bestRate) { bestRate = rate; best = d; }
 		}
 		int chance = bestRate >= 0.85f ? 3 : 12;
 		if (std::rand() % 100 < chance) {
@@ -176,7 +261,6 @@ struct ComboRunner {
 			if (best < 0) { best = 0; }
 			if (best > 24) { best = 24; }
 		}
-		alt = bestAlt;
 		pickedDelay = best;
 	}
 
@@ -221,6 +305,9 @@ struct ComboRunner {
 		Tally& t = tallies[tallyKey(curAlt, delay)];
 		++t.tries;
 		if (hit) { ++t.good; }
+		Tally& a = tallies[altKey(curAlt)];
+		++a.tries;
+		if (hit) { ++a.good; }
 		dirty = true;
 	}
 
@@ -274,6 +361,7 @@ struct ComboRunner {
 			lastAction = action;
 			if (++step >= static_cast<int>(routes[route].size())) {
 				++completed;
+				noteResult(true);
 				++tallies[routeName(route)].good;
 				routeResult(true);
 				abort();
@@ -284,7 +372,7 @@ struct ComboRunner {
 			return true;
 		}
 		if (selfHit || age > delay + 60 || (age > delay + 8 && !opponentHit)) {
-			if (!selfHit) { finishLink(false); routeResult(false); }
+			if (!selfHit) { finishLink(false); routeResult(false); noteResult(false); }
 			abort();
 			return false;
 		}
@@ -345,7 +433,8 @@ struct ComboRunner {
 	}
 
 	// routeFile is shared by every bot of the character; learned timings belong to the bot
-	void load(const std::string& botPath, const std::string& routeFile, const std::vector<std::string>& defaults) {
+	void load(const std::string& botPath, const std::string& routeFile, const std::vector<std::string>& defaults,
+		const std::vector<std::string>& previousDefaults = {}) {
 		save();
 		abort();
 		path = botPath;
@@ -366,7 +455,9 @@ struct ComboRunner {
 			}
 		}
 		// A file still holding Ragna's first four routes is upgraded; anything you edited stays
-		bool untouched = !defaults.empty() && existing == oldRagnaRoutes();
+		// An older default file you never edited is replaced with the current defaults
+		bool untouched = !defaults.empty() && (existing == oldRagnaRoutes()
+			|| (!previousDefaults.empty() && existing == previousDefaults));
 		if ((existing.empty() || untouched) && !defaults.empty()) {
 			std::ofstream out(routeFile);
 			for (const auto& line : defaults) { out << line << '\n'; }
@@ -391,12 +482,18 @@ struct ComboRunner {
 
 	// Routes every character starts with. Special and super inputs differ per character,
 	// so each link lists the usual candidates and the bot learns which one connects.
-	static std::vector<std::string> defaultRoutes(const std::string& character) {
+	static std::vector<std::string> defaultRoutes(const std::string& character, bool direct = true) {
 		if (character.empty()) { return {}; }
 		const std::string special = "236A|236B|236C|214A|214B|214C|623A|623B|623C|214D|236D|623D";
 		const std::string super = "236236D|214214D|632146D|623623D|2141236D";
 		std::vector<std::string> lines = {
 			"# Starter normals into a special. Candidates are separated by |",
+		};
+		if (direct) {
+			// A special straight off the starter gets tested on every hit, so it's learned faster
+			for (const char* starter : { "5B", "2A", "5A", "2B" }) { lines.push_back(std::string(starter) + " " + special); }
+		}
+		for (const auto& line : std::vector<std::string>{
 			"2A 5B 5C " + special,
 			"5B 5C " + special,
 			"5A 5B 5C " + special,
@@ -405,7 +502,7 @@ struct ComboRunner {
 			"# Finishers with a Distortion Drive, only with at least 50% heat",
 			"@50 5B 5C " + super,
 			"@50 2A 5B 5C 2C|6C|3C " + super,
-		};
+		}) { lines.push_back(line); }
 		if (character == "rg") {
 			lines.push_back("# Ragna specific");
 			for (const auto& line : oldRagnaRoutes()) { lines.push_back(line); }

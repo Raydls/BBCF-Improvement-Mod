@@ -149,6 +149,8 @@ public:
 	int learn[2] = { 0, 0 };
 	int variety[2] = { 10, 10 };
 	int comboRoutes[2] = { 0, 0 };
+	bool comboPractice[2] = { false, false }; // not saved: practice always starts off
+	int practiceTarget[2] = { 90, 90 };
 	std::string botPalette[2];
 	std::string botCharacter[2];
 	bool paletteChanged[2] = { false, false };

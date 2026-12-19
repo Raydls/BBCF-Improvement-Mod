@@ -173,6 +173,23 @@ namespace {
 				ComboRunner& runner = cbr.getCbrData(slot)->combos;
 				ImGui::Text("Routes: %d", static_cast<int>(runner.routes.size()));
 				ImGui::Text("Finished %d of %d tries", runner.completed, runner.attempts);
+				bool drilling = cbr.comboPractice[slot];
+				if (ImGui::Checkbox("Practice combos", &drilling)) {
+					cbr.comboPractice[slot] = drilling;
+					runner.recent.clear();
+					runner.practiceDone = false;
+					runner.drill = ComboRunner::Drill();
+				}
+				if (ImGui::IsItemHovered()) {
+					ImGui::SetTooltip("Training only. The bot walks up to the dummy, throws starters and runs its routes again and again.\nSet the dummy to stand. It stops when the last 30 tries reach the target.");
+				}
+				if (drilling) {
+					ImGui::PushItemWidth(110);
+					ImGui::SliderInt("Stop at %", &cbr.practiceTarget[slot], 50, 100);
+					ImGui::PopItemWidth();
+					ImGui::Text("Starters %d: landed %d, missed %d", runner.drill.thrown, runner.drill.landed, runner.drill.whiffed);
+					ImGui::Text("Last %d tries: %d%% finished", static_cast<int>(runner.recent.size()), runner.recentPercent());
+				}
 				if (ImGui::TreeNode("Routes so far")) {
 					auto lines = runner.summary(8);
 					if (lines.empty()) { ImGui::TextDisabled("None tried yet"); }

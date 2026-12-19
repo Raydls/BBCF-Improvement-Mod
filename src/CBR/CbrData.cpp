@@ -166,7 +166,16 @@ int CbrData::decideInput(Metadata* curGamestate) {
     unsigned long long recorded = starterHit ? recordedFollowUp(curGamestate->getCurrentAction()[0]) : 0;
     bool inCombo = combos.update(curGamestate->getHitThisFrame()[1], curGamestate->getHit()[0],
         curGamestate->getHit()[1], curGamestate->getCurrentAction()[0], curGamestate->getFacing(), recorded, curGamestate->heatMeter[0], comboInput);
-    int chosen = inCombo ? comboInput : chooseInput(curGamestate);
+    // Practice drill: the bot sets up its own starters in Training
+    int driveInput = 5;
+    bool driven = false;
+    if (!inCombo) {
+        int gap = curGamestate->getPosX()[0] - curGamestate->getPosX()[1];
+        driven = combos.drive(curGamestate->getNeutral()[0], curGamestate->getHit()[0] || curGamestate->getBlocking()[0],
+            curGamestate->getNeutral()[1], gap < 0 ? -gap : gap, curGamestate->getFacing(), driveInput);
+    }
+    bool scripted = inCombo || driven;
+    int chosen = inCombo ? comboInput : (driven ? driveInput : chooseInput(curGamestate));
 
     // Rate what the bot has been doing. The style decides what counts as success.
     int current = Personality::resolve(style, rolledStyle, curGamestate, &autoState);
@@ -174,9 +183,9 @@ int CbrData::decideInput(Metadata* curGamestate) {
     float aggression = current == Personality::Aggressive ? 1.5f
         : (current == Personality::Careful || current == Personality::Defense) ? 0.6f : 1.0f;
     bool usable = !activeInstantLearn && activeReplay >= 0 && activeReplay < static_cast<int>(replayFiles.size());
-    learner.step(curGamestate, aggression, usable && !inCombo ? &replayFiles[activeReplay] : nullptr, activeCase);
+    learner.step(curGamestate, aggression, usable && !scripted ? &replayFiles[activeReplay] : nullptr, activeCase);
 
-    if (inCombo) {
+    if (scripted) {
         // Pick a fresh recorded move once the route is over
         activeReplay = -1;
         activeCase = -1;

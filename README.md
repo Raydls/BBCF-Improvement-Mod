@@ -117,6 +117,10 @@ In Versus, any side without a controller is played by the game's CPU, and the CP
 
 In **Training**, one controller is enough. A bot can play either side there, and **Replaying Both** works for bot against bot.
 
+## Practice combos
+
+In **Training**, turn on **Practice combos** in a bot's combo panel and set the dummy to stand. The bot walks up to the dummy, throws a starter, runs a route and starts over by itself. It adjusts its distance when a starter misses, and it stops when the last 30 tries reach the **Stop at %** target. This gives it far more attempts than you could feed it by hand. Practice always starts off when you launch the game.
+
 ## Bot stats
 
 Open **Stats** in a bot's profile to see rounds and matches won, hits landed and taken, blocks, whiffs and the last 20 rounds. Results with Self-learn on and off are listed separately. Stats count while the bot is replaying; rounds and matches count in Versus only.

@@ -2018,6 +2018,14 @@ void CbrInterface::applyPersonality() {
 		ComboRunner& combos = getCbrData(slot)->combos;
 		combos.enabled = offline && comboRoutes[slot] && combos.path == botFile[slot];
 		combos.readOnly = shared;
+		combos.practice = offline && g_gameVals.pGameMode && *g_gameVals.pGameMode == GameMode_Training && comboPractice[slot] && comboRoutes[slot];
+		combos.practiceTarget = practiceTarget[slot];
+		if (combos.practiceDone) {
+			combos.practiceDone = false;
+			comboPractice[slot] = false;
+			std::lock_guard<std::mutex> lock(fileMutex);
+			fileMessages.push_back("Combo practice done: the last 30 tries finished " + std::to_string(combos.recentPercent()) + "%");
+		}
 		if (combos.dirty && !shared && (!offline || combos.attempts % 10 == 0)) {
 			combos.save();
 		}
@@ -2304,7 +2312,7 @@ void CbrInterface::applyProfiles() {
 		boost::filesystem::create_directory("CBRsave\\Combos", ec);
 		std::string character = botCharacter[slot];
 		getCbrData(slot)->combos.load(botFile[slot], "CBRsave\\Combos\\" + character + ".txt",
-			ComboRunner::defaultRoutes(character));
+			ComboRunner::defaultRoutes(character), ComboRunner::defaultRoutes(character, false));
 
 		if (g_interfaces.pPaletteManager) {
 			auto character = static_cast<CharIndex>(player.GetData()->charIndex);
