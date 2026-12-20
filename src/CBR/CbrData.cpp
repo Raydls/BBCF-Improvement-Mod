@@ -165,7 +165,8 @@ int CbrData::decideInput(Metadata* curGamestate) {
     bool starterHit = combos.enabled && curGamestate->getHitThisFrame()[1];
     unsigned long long recorded = starterHit ? recordedFollowUp(curGamestate->getCurrentAction()[0]) : 0;
     bool inCombo = combos.update(curGamestate->getHitThisFrame()[1], curGamestate->getHit()[0],
-        curGamestate->getHit()[1], curGamestate->getCurrentAction()[0], curGamestate->getFacing(), recorded, curGamestate->heatMeter[0], comboInput);
+        curGamestate->getHit()[1], curGamestate->getCurrentAction()[0], curGamestate->getFacing(), recorded, curGamestate->heatMeter[0],
+        curGamestate->getAir()[0], curGamestate->getWakeup()[1], comboInput);
     // Practice drill: the bot sets up its own starters in Training
     int driveInput = 5;
     bool driven = false;

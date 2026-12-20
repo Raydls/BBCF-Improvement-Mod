@@ -101,15 +101,31 @@ Turn on **Self-learn** in a bot's profile. While it's replaying, in bot vs bot o
 
 ## Combo routes
 
-Turn on **Combo routes** in a bot's profile. Your recorded combo goes first. A route is used when the first move hits and the recording has no follow-up, or when that follow-up has missed twice in a row. If the route then misses twice, your recording gets its turn again. Routes try different timings and keep what connects. **Reset combo memory** brings everything back.
+Turn on **Combo routes** in a bot's profile. Your recorded combo goes first. A route is used when the first move hits and the recording has no follow-up, or when that follow-up has missed twice in a row. If the route then misses twice, your recording gets its turn again. **Reset combo memory** brings everything back.
+
+**What counts as a combo.** A route is a full combo only if it reaches its last move **and** lands at least **6 hits**. A shorter string that works is counted separately as a *short string*, and never as a finished combo. The panel shows full combos, short strings and how often the opponent went down afterwards.
+
+A good route has three parts:
+
+1. **Start:** the normal that hit, then its gatling.
+2. **Extension:** a launcher, a jump cancel, and an air string.
+3. **Ending:** a special or Distortion Drive that finishes it.
 
 Routes are in `CBRsave\Combos`, one file per character, such as `rg.txt` for Ragna. Each line is one route:
 
 ```
-5B 5C 214A 214D
+2A 5B 5C 2C|3C|6C ^9|^8|^7 5B 5C 236A|214A|623A
 ```
 
-Use numpad directions followed by one or more of A, B, C or D, such as `5BC`. A link can list candidates separated by `|`, such as `236A|214A|623A`. The bot tries them and keeps the one that connects, so you don't have to know the exact input. The starting move can't have candidates. Separate moves with spaces. Start a line with `@50` to only use it with at least 50% heat, which suits supers. Lines starting with `#` are ignored, and lines that can't be read are reported in the bot's profile. A route must start with a normal move. Jump cancels and air moves aren't supported yet. Every character gets a starting file with common starter routes. Each one lists the usual special inputs as candidates, and a finisher route (`@50`) that tries the usual Distortion Drive inputs when you have heat. The bot works out which inputs actually connect for that character, which takes a few attempts per link. Ragna's file also has his own routes.
+- **Moves** are numpad directions followed by one or more of A, B, C or D, such as `5BC`. In the air, `5B` is j.B.
+- **Candidates:** a link can list options separated by `|`. The bot tries them and keeps the one that connects, so you don't need to know every character's exact input. The starting move can't have candidates.
+- **Jump cancel:** `^9`, `^8` and `^7` jump forward, up or back. The link counts once the bot is in the air with the opponent still caught.
+- **Hits needed:** start a line with `&8` to need 8 hits instead of 6. `&0` marks a drill: a short route that only teaches inputs and never counts.
+- **Heat:** start a line with `@50` to only use it with at least 50% heat, which suits supers.
+- Lines starting with `#` are ignored. Lines that can't be read are reported in the bot's profile.
+- A route must start with a normal move.
+
+Every character gets a starting file with routes like this. The bot works out which inputs actually connect for that character, which takes a few attempts per link. Ragna's file also has his own shorter routes.
 
 ## Versus needs two controllers
 

@@ -172,7 +172,8 @@ namespace {
 			if (routes) {
 				ComboRunner& runner = cbr.getCbrData(slot)->combos;
 				ImGui::Text("Routes: %d", static_cast<int>(runner.routes.size()));
-				ImGui::Text("Finished %d of %d tries", runner.completed, runner.attempts);
+				ImGui::Text("Full combos %d of %d tries", runner.completed, runner.attempts);
+				ImGui::TextDisabled("Short strings %d, knocked down %d", runner.shortCombos, runner.knockdowns);
 				bool drilling = cbr.comboPractice[slot];
 				if (ImGui::Checkbox("Practice combos", &drilling)) {
 					cbr.comboPractice[slot] = drilling;

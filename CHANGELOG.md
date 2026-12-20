@@ -6,6 +6,9 @@
 - Rename and Unload for the bot in each slot, with its name shown.
 - Style strength, and Playing as for Random and Auto.
 - Rounds won and lost by style in a bot's Stats.
+- Combos now have to be real combos. A route is a full combo only when it reaches its last move and lands at least 6 hits (change it with `&N` on a route line). Shorter strings are counted separately, and knockdowns are tracked.
+- Jump cancels in routes (`^9`, `^8`, `^7`), so a route can have a ground start, an air extension and an ending. The bot is counted as having jumped once it is airborne with the opponent still caught.
+- Default routes for every character are now three-part combos with an air extension and an ending, plus drills (`&0`) that only teach inputs.
 - Practice combos (Training): the bot walks up to the dummy, throws starters and runs its routes over and over, and stops when the last 30 tries reach a target.
 - Every character comes with starting combo routes. A link can list candidate inputs and the bot learns which one connects, including Distortion Drive finishers.
 - Combo routes: when a starter hits, the bot enters the rest of the route and learns which timing connects. Your recorded combo comes first; a route fills in when the recording has no follow-up or has missed twice in a row. Ragna comes with starting routes.
@@ -22,6 +25,7 @@
 - Docs: Versus needs two controllers, because the game's CPU interferes with a bot on a side that has none.
 
 ### Fixed
+- The combo counter treated a string of three normals and one special as a finished combo.
 - Combo routes took about 100 attempts to start working. A special input is now judged across every link that lists it, timings start early, and every character gets routes with a special straight off the starter, so it settles within roughly 50. Route files you haven't edited are upgraded.
 - Combo routes learned each link separately for every route and picked routes at random, so most attempts were spent re-learning. Routes now share what works and are chosen by how often they finish.
 - Styles counted an input with no direction as forward.

@@ -2312,7 +2312,7 @@ void CbrInterface::applyProfiles() {
 		boost::filesystem::create_directory("CBRsave\\Combos", ec);
 		std::string character = botCharacter[slot];
 		getCbrData(slot)->combos.load(botFile[slot], "CBRsave\\Combos\\" + character + ".txt",
-			ComboRunner::defaultRoutes(character), ComboRunner::defaultRoutes(character, false));
+			ComboRunner::defaultRoutes(character), ComboRunner::previousDefaultFiles(character));
 
 		if (g_interfaces.pPaletteManager) {
 			auto character = static_cast<CharIndex>(player.GetData()->charIndex);

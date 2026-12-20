@@ -90,6 +90,11 @@ struct ComboRunner {
 	struct Tally { int tries = 0, good = 0; };
 	std::vector<std::vector<std::string>> routes;
 	std::vector<int> needsHeat; // percent of heat a route needs, per route
+	std::vector<int> minHitsOf; // hits a route needs to count as a full combo. 0 marks a drill.
+	int defaultMinHits = 6;
+	int shortCombos = 0;        // finished every link but landed too few hits
+	int knockdowns = 0;         // full combos after which the opponent went down
+	int hitCount = 0, knockdownWatch = 0;
 	std::vector<std::string> skipped; // lines that couldn't be read
 	std::map<std::string, Tally> tallies; // route|step|delay
 	std::string path;
@@ -112,8 +117,16 @@ struct ComboRunner {
 
 	// "214A" -> the directions and button for each frame, as seen facing right.
 	// Several buttons can follow the motion, such as 5BC.
+	static bool isJump(const std::string& token) { return !token.empty() && token[0] == '^'; }
+
 	static std::vector<int> frames(std::string move) {
 		std::vector<int> out;
+		// A jump (or jump cancel) is just the up direction
+		if (move.size() == 2 && move[0] == '^' && move[1] >= '7' && move[1] <= '9') {
+			out.push_back(move[1] - '0');
+			out.push_back(move[1] - '0');
+			return out;
+		}
 		for (char& c : move) { c = static_cast<char>(std::toupper(static_cast<unsigned char>(c))); }
 		size_t split = move.find_first_of("ABCD");
 		if (split == std::string::npos || split == 0) { return out; }
@@ -175,7 +188,12 @@ struct ComboRunner {
 	}
 
 	// Routes that finish more often are used more. Untried ones count as even odds.
-	int pickRoute(const std::vector<int>& matches) {
+	int pickRoute(const std::vector<int>& allMatches) {
+		// Drills are short routes that only teach inputs, so they're used now and then
+		std::vector<int> matches, drills;
+		for (int index : allMatches) { (minHitsOf[index] == 0 ? drills : matches).push_back(index); }
+		if (matches.empty()) { return drills[std::rand() % drills.size()]; }
+		if (!drills.empty() && std::rand() % 100 < 10) { return drills[std::rand() % drills.size()]; }
 		if (std::rand() % 100 < 15) { return matches[std::rand() % matches.size()]; }
 		int best = matches[0];
 		float bestRate = -1;
@@ -241,6 +259,13 @@ struct ComboRunner {
 			auto found = tallies.find(tallyKey(alt, d));
 			if (found != tallies.end()) { total += found->second.tries; }
 		}
+		// A jump cancel is best done at once. A slow one is never what makes the next move work,
+		// but it would get the blame, so jumps only ever try the earliest timings.
+		bool jump = isJump(alternatives(routes[route][step])[alt]);
+		if (jump) {
+			pickedDelay = 1 + std::rand() % 3;
+			return;
+		}
 		if (total < 6) {
 			pickedDelay = early[std::rand() % 6];
 			return;
@@ -297,7 +322,25 @@ struct ComboRunner {
 		abort();
 		tallies.clear();
 		memory.clear();
-		attempts = completed = 0;
+		attempts = completed = shortCombos = knockdowns = 0;
+		dirty = true;
+	}
+
+	// Called when the last link of a route has connected
+	void finishRoute() {
+		int need = minHitsOf[route];
+		routeResult(true);
+		if (need == 0) { return; } // a drill, only there to learn inputs
+		if (hitCount >= need) {
+			++completed;
+			noteResult(true);
+			++tallies[routeName(route)].good;
+			knockdownWatch = 150;
+		}
+		else {
+			++shortCombos; // every link worked, but it's just a string, not a combo
+			noteResult(false);
+		}
 		dirty = true;
 	}
 
@@ -320,9 +363,19 @@ struct ComboRunner {
 
 	// Call once per frame. Returns true while the combo controls the bot.
 	// recorded identifies the recording's own follow-up to this hit, or 0 if it has none.
+	// Older call without the air and knockdown details
 	bool update(bool newHit, bool selfHit, bool opponentHit, const std::string& action, bool facingLeft,
 		unsigned long long recorded, int heat, int& input) {
+		return update(newHit, selfHit, opponentHit, action, facingLeft, recorded, heat, false, false, input);
+	}
+
+	bool update(bool newHit, bool selfHit, bool opponentHit, const std::string& action, bool facingLeft,
+		unsigned long long recorded, int heat, bool selfAir, bool opponentDown, int& input) {
 		if (!enabled) { abort(); return false; }
+		if (knockdownWatch > 0) {
+			--knockdownWatch;
+			if (opponentDown) { ++knockdowns; knockdownWatch = 0; dirty = true; }
+		}
 		if (route < 0) {
 			if (watching) {
 				watch(newHit, selfHit, opponentHit, action);
@@ -346,8 +399,11 @@ struct ComboRunner {
 			mirrored = facingLeft;
 			lastAction = action;
 			step = 1;
-			++attempts;
-			++tallies[routeName(route)].tries;
+			hitCount = 1; // the starter
+			if (minHitsOf[route] > 0) {
+				++attempts;
+				++tallies[routeName(route)].tries;
+			}
 			dirty = true;
 			nextLink();
 			input = 5;
@@ -355,15 +411,17 @@ struct ComboRunner {
 		}
 
 		++age;
-		// A new move connecting means the link worked
-		if (newHit && action != lastAction && age > delay) {
+		if (newHit) { ++hitCount; }
+		// A hit link works when a new move connects. A jump link works once you are in the air
+		// with the opponent still caught.
+		bool jumpLink = isJump(routes[route][step]);
+		bool linked = jumpLink ? (selfAir && opponentHit && age > delay)
+			: (newHit && action != lastAction && age > delay);
+		if (linked) {
 			finishLink(true);
-			lastAction = action;
+			if (!jumpLink) { lastAction = action; }
 			if (++step >= static_cast<int>(routes[route].size())) {
-				++completed;
-				noteResult(true);
-				++tallies[routeName(route)].good;
-				routeResult(true);
+				finishRoute();
 				abort();
 				return false;
 			}
@@ -372,7 +430,11 @@ struct ComboRunner {
 			return true;
 		}
 		if (selfHit || age > delay + 60 || (age > delay + 8 && !opponentHit)) {
-			if (!selfHit) { finishLink(false); routeResult(false); noteResult(false); }
+			if (!selfHit) {
+				finishLink(false);
+				routeResult(false);
+				if (minHitsOf[route] > 0) { noteResult(false); }
+			}
 			abort();
 			return false;
 		}
@@ -397,10 +459,12 @@ struct ComboRunner {
 		std::vector<std::string> moves;
 		std::string move;
 		int heat = 0;
+		int minHits = defaultMinHits;
 		bool readable = true;
 		while (words >> move) {
 			if (move[0] == '#') { return; }
 			if (move[0] == '@') { heat = std::atoi(move.c_str() + 1); continue; }
+			if (move[0] == '&') { minHits = std::atoi(move.c_str() + 1); continue; }
 			auto options = alternatives(move);
 			// The starter is the normal that hit, so it can't have candidates
 			if (options.empty() || (moves.empty() && options.size() > 1)) { readable = false; break; }
@@ -415,14 +479,19 @@ struct ComboRunner {
 			if (!line.empty() && line.find_first_not_of(' ') != std::string::npos) { skipped.push_back(line); }
 			return;
 		}
+		// A jump can't be the move that starts a route
+		if (isJump(moves[0])) { skipped.push_back(line); return; }
 		routes.push_back(moves);
 		needsHeat.push_back(heat);
+		minHitsOf.push_back(minHits);
 	}
 
 	void save() {
 		if (!dirty || path.empty() || readOnly) { return; }
 		std::ofstream out(path + ".combo");
 		out << attempts << ' ' << completed << '\n';
+		out << "S:short " << shortCombos << " 0\n";
+		out << "S:down " << knockdowns << " 0\n";
 		for (const auto& t : tallies) {
 			if (t.second.tries > 0) { out << t.first << ' ' << t.second.tries << ' ' << t.second.good << '\n'; }
 		}
@@ -434,16 +503,17 @@ struct ComboRunner {
 
 	// routeFile is shared by every bot of the character; learned timings belong to the bot
 	void load(const std::string& botPath, const std::string& routeFile, const std::vector<std::string>& defaults,
-		const std::vector<std::string>& previousDefaults = {}) {
+		const std::vector<std::vector<std::string>>& previousDefaults = {}) {
 		save();
 		abort();
 		path = botPath;
 		routes.clear();
 		needsHeat.clear();
+		minHitsOf.clear();
 		skipped.clear();
 		tallies.clear();
 		memory.clear();
-		attempts = completed = 0;
+		attempts = completed = shortCombos = knockdowns = 0;
 
 		std::vector<std::string> existing;
 		{
@@ -456,8 +526,10 @@ struct ComboRunner {
 		}
 		// A file still holding Ragna's first four routes is upgraded; anything you edited stays
 		// An older default file you never edited is replaced with the current defaults
-		bool untouched = !defaults.empty() && (existing == oldRagnaRoutes()
-			|| (!previousDefaults.empty() && existing == previousDefaults));
+		bool untouched = false;
+		for (const auto& previous : previousDefaults) {
+			if (!previous.empty() && existing == previous) { untouched = true; }
+		}
 		if ((existing.empty() || untouched) && !defaults.empty()) {
 			std::ofstream out(routeFile);
 			for (const auto& line : defaults) { out << line << '\n'; }
@@ -471,7 +543,9 @@ struct ComboRunner {
 		std::string key;
 		Tally t;
 		while (learned >> key >> t.tries >> t.good) {
-			if (key[0] == '@') {
+			if (key == "S:short") { shortCombos = t.tries; }
+			else if (key == "S:down") { knockdowns = t.tries; }
+			else if (key[0] == '@') {
 				Memory& m = memory[std::strtoull(key.c_str() + 1, nullptr, 10)];
 				m.follow = t.tries;
 				m.route = t.good;
@@ -482,7 +556,7 @@ struct ComboRunner {
 
 	// Routes every character starts with. Special and super inputs differ per character,
 	// so each link lists the usual candidates and the bot learns which one connects.
-	static std::vector<std::string> defaultRoutes(const std::string& character, bool direct = true) {
+	static std::vector<std::string> legacyRoutes(const std::string& character, bool direct) {
 		if (character.empty()) { return {}; }
 		const std::string special = "236A|236B|236C|214A|214B|214C|623A|623B|623C|214D|236D|623D";
 		const std::string super = "236236D|214214D|632146D|623623D|2141236D";
@@ -508,6 +582,45 @@ struct ComboRunner {
 			for (const auto& line : oldRagnaRoutes()) { lines.push_back(line); }
 		}
 		return lines;
+	}
+
+	// Routes every character starts with. Special and super inputs differ per character, so each
+	// link lists the usual candidates and the bot learns which one connects. A combo has three
+	// parts: the start, an extension (ground, then a jump cancel and an air string), and an ending.
+	static std::vector<std::string> defaultRoutes(const std::string& character) {
+		if (character.empty()) { return {}; }
+		const std::string special = "236A|236B|236C|214A|214B|214C|623A|623B|623C|214D|236D|623D";
+		const std::string super = "236236D|214214D|632146D|623623D|2141236D";
+		const std::string launcher = "2C|3C|6C";
+		const std::string jump = "^9|^8|^7";
+		std::vector<std::string> lines = {
+			"# Full combos: start, extension, ending. They count when they land at least 6 hits.",
+			"# Candidates are separated by |. ^9 is a jump cancel, &N sets the hits needed, @N the heat needed.",
+			"2A 5B 5C " + launcher + " " + jump + " 5B 5C " + special,
+			"5B 5C " + launcher + " " + jump + " 5B 5C " + special,
+			"5A 5B 5C " + jump + " 5B 5C " + special,
+			"5B 5C " + jump + " 5A 5B 5C " + special,
+			"2B 5B 5C " + jump + " 5A 5B 5C " + special,
+			"2A 5B 5C " + launcher + " " + special,
+			"# Endings with a Distortion Drive, only with at least 50% heat",
+			"@50 2A 5B 5C " + launcher + " " + jump + " 5B 5C " + super,
+			"@50 5B 5C " + jump + " 5A 5B 5C " + super,
+			"# Drills: a special straight off the starter. They only teach inputs and never count.",
+			"&0 5B " + special,
+			"&0 2A " + special,
+			"&0 5A " + special,
+			"&0 2B " + special,
+		};
+		if (character == "rg") {
+			lines.push_back("# Ragna specific, shorter strings");
+			for (const auto& line : oldRagnaRoutes()) { lines.push_back("&4 " + line); }
+		}
+		return lines;
+	}
+
+	// Earlier default files, so one you never edited can be upgraded
+	static std::vector<std::vector<std::string>> previousDefaultFiles(const std::string& character) {
+		return { legacyRoutes(character, false), legacyRoutes(character, true), oldRagnaRoutes() };
 	}
 
 	static std::vector<std::string> oldRagnaRoutes() {
