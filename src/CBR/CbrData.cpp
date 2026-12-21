@@ -88,7 +88,6 @@ void CbrData::deleteReplays(int start, int end) {
     activeReplay = -1;
     activeCase = -1;
     transitionWaiting = false;
-    combos.abort();
     // Indexing again keeps the index and the replays in step
     rebuildTree();
 }
@@ -136,24 +135,6 @@ void CbrData::setCharName(std::string s) {
 
 
 
-unsigned long long CbrData::recordedFollowUp(const std::string& starter) {
-    if (activeInstantLearn || activeReplay < 0 || activeReplay >= static_cast<int>(replayFiles.size()) || activeCase < 0) {
-        return 0;
-    }
-    CbrReplayFile& replay = replayFiles[activeReplay];
-    if (activeCase >= replay.getCaseBaseLength()) { return 0; }
-    int from = replay.getCase(activeCase)->getStartingIndex();
-    // Look about a second ahead for a different move connecting
-    for (int i = activeCase + 1; i < replay.getCaseBaseLength() && replay.getCase(i)->getStartingIndex() <= from + 75; ++i) {
-        Metadata* m = replay.getCase(i)->getMetadata();
-        if (m->getHit()[0]) { break; }
-        if (m->getHit()[1] && m->getAttack()[0] && m->getCurrentAction()[0] != starter) {
-            return Learner::key(replay, activeCase);
-        }
-    }
-    return 0;
-}
-
 int CbrData::CBRcomputeNextAction(Metadata* curGamestate) {
     int result = decideInput(curGamestate);
     // Taunt is its own button bit
@@ -161,22 +142,7 @@ int CbrData::CBRcomputeNextAction(Metadata* curGamestate) {
 }
 
 int CbrData::decideInput(Metadata* curGamestate) {
-    int comboInput = 5;
-    bool starterHit = combos.enabled && curGamestate->getHitThisFrame()[1];
-    unsigned long long recorded = starterHit ? recordedFollowUp(curGamestate->getCurrentAction()[0]) : 0;
-    bool inCombo = combos.update(curGamestate->getHitThisFrame()[1], curGamestate->getHit()[0],
-        curGamestate->getHit()[1], curGamestate->getCurrentAction()[0], curGamestate->getFacing(), recorded, curGamestate->heatMeter[0],
-        curGamestate->getAir()[0], curGamestate->getWakeup()[1], comboInput);
-    // Practice drill: the bot sets up its own starters in Training
-    int driveInput = 5;
-    bool driven = false;
-    if (!inCombo) {
-        int gap = curGamestate->getPosX()[0] - curGamestate->getPosX()[1];
-        driven = combos.drive(curGamestate->getNeutral()[0], curGamestate->getHit()[0] || curGamestate->getBlocking()[0],
-            curGamestate->getNeutral()[1], gap < 0 ? -gap : gap, curGamestate->getFacing(), driveInput);
-    }
-    bool scripted = inCombo || driven;
-    int chosen = inCombo ? comboInput : (driven ? driveInput : chooseInput(curGamestate));
+    int chosen = chooseInput(curGamestate);
 
     // Rate what the bot has been doing. The style decides what counts as success.
     int current = Personality::resolve(style, rolledStyle, curGamestate, &autoState);
@@ -184,16 +150,7 @@ int CbrData::decideInput(Metadata* curGamestate) {
     float aggression = current == Personality::Aggressive ? 1.5f
         : (current == Personality::Careful || current == Personality::Defense) ? 0.6f : 1.0f;
     bool usable = !activeInstantLearn && activeReplay >= 0 && activeReplay < static_cast<int>(replayFiles.size());
-    learner.step(curGamestate, aggression, usable && !scripted ? &replayFiles[activeReplay] : nullptr, activeCase);
-
-    if (scripted) {
-        // Pick a fresh recorded move once the route is over
-        activeReplay = -1;
-        activeCase = -1;
-        transitionWaiting = false;
-        lastInput = chosen;
-        return chosen;
-    }
+    learner.step(curGamestate, aggression, usable ? &replayFiles[activeReplay] : nullptr, activeCase);
 
     // Retreating too long earns a negative penalty, so step forward instead
     bool retreating = (chosen < 16) && chosen % 3 == (curGamestate->getFacing() ? 0 : 1);
@@ -442,7 +399,6 @@ void CbrData::resetCbr() {
     transitionWaiting = false;
     lastInput = 5;
     learner.forgetRecent();
-    combos.abort();
     backFrames = 0;
     threatFrames = 0;
     // Random picks a new style each time the bot resets

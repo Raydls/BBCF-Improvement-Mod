@@ -75,11 +75,6 @@ namespace {
 			changed = true;
 		}
 		changed |= ImGui::SliderInt("Variety %", &profile.variety, 5, 50);
-		bool routes = profile.combos != 0;
-		if (ImGui::Checkbox("Combo routes", &routes)) {
-			profile.combos = routes;
-			changed = true;
-		}
 		ImGui::PopItemWidth();
 		ImGui::TextDisabled("Saved automatically");
 		if (ImGui::TreeNode("Stats")) {
@@ -87,11 +82,6 @@ namespace {
 			stats.load(path);
 			for (const auto& line : stats.lines()) {
 				ImGui::TextUnformatted(line.c_str());
-			}
-			int attempts = 0, completed = 0;
-			std::ifstream combo(path + ".combo");
-			if (combo >> attempts >> completed) {
-				ImGui::Text("Combo routes finished %d of %d", completed, attempts);
 			}
 			ImGui::TreePop();
 		}
@@ -338,7 +328,6 @@ void CbrServerWindow::DrawImGuiSection()
 									remove((path + ".profile").c_str());
 									remove((path + ".learn").c_str());
 									remove((path + ".stats").c_str());
-									remove((path + ".combo").c_str());
 									mergePicks.erase(path);
 									removed = true;
 								}

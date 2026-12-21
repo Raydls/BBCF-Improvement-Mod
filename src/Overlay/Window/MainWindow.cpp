@@ -150,7 +150,7 @@ namespace {
 				}
 				ImGui::PopItemWidth();
 				ImGui::Text("Hits %d / taken %d", learner.wins, learner.losses);
-				ImGui::Text("Moves rated: %d", static_cast<int>(learner.scores.size()));
+				ImGui::Text("Moves rated: %d, in situations: %d", static_cast<int>(learner.scores.size() - learner.counts.size()), static_cast<int>(learner.counts.size()));
 				if (ImGui::Button("Reset learning")) { ImGui::OpenPopup("confirm_reset"); }
 				if (ImGui::BeginPopup("confirm_reset")) {
 					if (ImGui::Button("Yes, forget it")) {
@@ -158,54 +158,6 @@ namespace {
 						ImGui::CloseCurrentPopup();
 					}
 					ImGui::EndPopup();
-				}
-			}
-			bool routes = cbr.comboRoutes[slot] != 0;
-			if (ImGui::Checkbox("Combo routes", &routes)) {
-				cbr.comboRoutes[slot] = routes;
-				cbr.saveProfile(slot);
-				cbr.profilePending[slot] = !cbr.botFile[slot].empty();
-			}
-			if (ImGui::IsItemHovered()) {
-				ImGui::SetTooltip("When a starter hits, the bot enters the rest of a route from CBRsave\\Combos.");
-			}
-			if (routes) {
-				ComboRunner& runner = cbr.getCbrData(slot)->combos;
-				ImGui::Text("Routes: %d", static_cast<int>(runner.routes.size()));
-				ImGui::Text("Full combos %d of %d tries", runner.completed, runner.attempts);
-				ImGui::TextDisabled("Short strings %d, knocked down %d", runner.shortCombos, runner.knockdowns);
-				bool drilling = cbr.comboPractice[slot];
-				if (ImGui::Checkbox("Practice combos", &drilling)) {
-					cbr.comboPractice[slot] = drilling;
-					runner.recent.clear();
-					runner.practiceDone = false;
-					runner.drill = ComboRunner::Drill();
-				}
-				if (ImGui::IsItemHovered()) {
-					ImGui::SetTooltip("Training only. The bot walks up to the dummy, throws starters and runs its routes again and again.\nSet the dummy to stand. It stops when the last 30 tries reach the target.");
-				}
-				if (drilling) {
-					ImGui::PushItemWidth(110);
-					ImGui::SliderInt("Stop at %", &cbr.practiceTarget[slot], 50, 100);
-					ImGui::PopItemWidth();
-					ImGui::Text("Starters %d: landed %d, missed %d", runner.drill.thrown, runner.drill.landed, runner.drill.whiffed);
-					ImGui::Text("Last %d tries: %d%% finished", static_cast<int>(runner.recent.size()), runner.recentPercent());
-				}
-				if (ImGui::TreeNode("Routes so far")) {
-					auto lines = runner.summary(8);
-					if (lines.empty()) { ImGui::TextDisabled("None tried yet"); }
-					for (const auto& line : lines) { ImGui::TextUnformatted(line.c_str()); }
-					ImGui::TreePop();
-				}
-				int replaced = 0;
-				for (const auto& m : runner.memory) { replaced += m.second.follow >= 2; }
-				ImGui::Text("Recorded follow-ups replaced: %d", replaced);
-				if (!runner.skipped.empty()) {
-					ImGui::TextWrapped("%d route lines can't be read, first: %s", static_cast<int>(runner.skipped.size()), runner.skipped[0].c_str());
-				}
-				if (ImGui::Button("Reset combo memory")) {
-					runner.forget();
-					runner.save();
 				}
 			}
 			if (ImGui::TreeNode("Stats")) {

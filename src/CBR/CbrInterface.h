@@ -22,7 +22,6 @@ struct BotProfile {
 	int strength = 100;
 	int learn = 0;
 	int variety = 10;
-	int combos = 0;
 };
 BotProfile readBotProfile(const std::string& botPath);
 void writeBotProfile(const std::string& botPath, const BotProfile& profile);
@@ -148,9 +147,6 @@ public:
 	int styleStrength[2] = { 100, 100 };
 	int learn[2] = { 0, 0 };
 	int variety[2] = { 10, 10 };
-	int comboRoutes[2] = { 0, 0 };
-	bool comboPractice[2] = { false, false }; // not saved: practice always starts off
-	int practiceTarget[2] = { 90, 90 };
 	std::string botPalette[2];
 	std::string botCharacter[2];
 	bool paletteChanged[2] = { false, false };
@@ -162,7 +158,7 @@ public:
 	bool mergeBestHalves(const std::string& first, const std::string& second, const std::string& newName);
 	void useBotFile(int slot, const std::string& path);
 	void saveProfile(int slot);
-	// Takes ratings, stats and combo timings along when a bot is saved
+	// Takes ratings and stats along when a bot is saved
 	void carryOver(int slot);
 	// The bot in a slot: its name, taking it out, and renaming it
 	std::string botName(int slot);

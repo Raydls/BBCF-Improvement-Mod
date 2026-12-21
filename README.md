@@ -91,51 +91,23 @@ In the bot files window, open two bots of the same character, tick **Merge** on 
 
 ## Self-learning
 
-Turn on **Self-learn** in a bot's profile. While it's replaying, in bot vs bot or against you, moves that land get picked more and moves that get hit or whiff get picked less.
+Turn on **Self-learn** in a bot's profile. While it's replaying, in bot vs bot or against you, it rates each of its own recorded moves by how they turn out, and favors what works. It only chooses from the bot's own recordings.
 
-- It only chooses from the bot's own recordings.
+- **Situations:** a move is rated in general and also for the situation it was used in: how far apart you were, what the opponent was doing, and whether it was in the air. A move can be good up close and bad from far away.
+- **Defense:** blocking an attack and not being hit afterwards counts as a success. If an attack gets through, the moves chosen once it began take the blame.
+- **Punishing:** a hit soon after the opponent's attack ended, a hit on an airborne opponent (an anti-air), and a hit on a downed opponent all earn extra credit.
+- **Movement:** closing the distance and then landing a hit rewards the approach. Standing around for five seconds without pressure is gently discouraged.
 - **Variety %** is how often it tries something regardless of rating. Higher is less predictable.
 - **Aggressive** bots value landing hits more. **Careful** and **Defense** bots value not getting hit.
+- A bot's **Stats** list these plays, so you can see what it's picking up.
 - For long sessions, use **Training** with **Replaying Both**. Give each side its own bot file.
 - **Reset learning** forgets the ratings. Your bot file is never changed.
-
-## Combo routes
-
-Turn on **Combo routes** in a bot's profile. Your recorded combo goes first. A route is used when the first move hits and the recording has no follow-up, or when that follow-up has missed twice in a row. If the route then misses twice, your recording gets its turn again. **Reset combo memory** brings everything back.
-
-**What counts as a combo.** A route is a full combo only if it reaches its last move **and** lands at least **6 hits**. A shorter string that works is counted separately as a *short string*, and never as a finished combo. The panel shows full combos, short strings and how often the opponent went down afterwards.
-
-A good route has three parts:
-
-1. **Start:** the normal that hit, then its gatling.
-2. **Extension:** a launcher, a jump cancel, and an air string.
-3. **Ending:** a special or Distortion Drive that finishes it.
-
-Routes are in `CBRsave\Combos`, one file per character, such as `rg.txt` for Ragna. Each line is one route:
-
-```
-2A 5B 5C 2C|3C|6C ^9|^8|^7 5B 5C 236A|214A|623A
-```
-
-- **Moves** are numpad directions followed by one or more of A, B, C or D, such as `5BC`. In the air, `5B` is j.B.
-- **Candidates:** a link can list options separated by `|`. The bot tries them and keeps the one that connects, so you don't need to know every character's exact input. The starting move can't have candidates.
-- **Jump cancel:** `^9`, `^8` and `^7` jump forward, up or back. The link counts once the bot is in the air with the opponent still caught.
-- **Hits needed:** start a line with `&8` to need 8 hits instead of 6. `&0` marks a drill: a short route that only teaches inputs and never counts.
-- **Heat:** start a line with `@50` to only use it with at least 50% heat, which suits supers.
-- Lines starting with `#` are ignored. Lines that can't be read are reported in the bot's profile.
-- A route must start with a normal move.
-
-Every character gets a starting file with routes like this. The bot works out which inputs actually connect for that character, which takes a few attempts per link. Ragna's file also has his own shorter routes.
 
 ## Versus needs two controllers
 
 In Versus, any side without a controller is played by the game's CPU, and the CPU interferes with a bot playing that side. The bot walks back and forth, jumps for no reason, or stands there. To use bots in Versus, connect **two controllers** and pick a side with each at character select, so neither side belongs to the CPU.
 
 In **Training**, one controller is enough. A bot can play either side there, and **Replaying Both** works for bot against bot.
-
-## Practice combos
-
-In **Training**, turn on **Practice combos** in a bot's combo panel and set the dummy to stand. The bot walks up to the dummy, throws a starter, runs a route and starts over by itself. It adjusts its distance when a starter misses, and it stops when the last 30 tries reach the **Stop at %** target. This gives it far more attempts than you could feed it by hand. Practice always starts off when you launch the game.
 
 ## Bot stats
 

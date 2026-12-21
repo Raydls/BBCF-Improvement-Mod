@@ -10,7 +10,6 @@
 #include "CbrSearchTree.h"
 #include "Personality.h"
 #include "Learning.h"
-#include "ComboRoutes.h"
 
 class CbrData {
 private:
@@ -56,7 +55,6 @@ public:
     int drive = 0;
     int backFrames = 0;
     Learner learner; // ratings are saved beside the bot file, not inside it
-    ComboRunner combos;
     bool guardRolled = false;
     costWeights costs;
     std::array<float, 200> curCosts;
@@ -102,7 +100,6 @@ public:
     int decideInput(Metadata*);
     bool noTaunts = true;
     int chooseInput(Metadata*);
-    unsigned long long recordedFollowUp(const std::string& starter);
     int inverseInput(int);
     bool switchCaseCheck(Metadata* curGamestate, CbrReplayFile& replay);
 
