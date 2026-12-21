@@ -97,6 +97,9 @@ Turn on **Self-learn** in a bot's profile. While it's replaying, in bot vs bot o
 - **Defense:** blocking an attack and not being hit afterwards counts as a success. If an attack gets through, the moves chosen once it began take the blame.
 - **Punishing:** a hit soon after the opponent's attack ended, a hit on an airborne opponent (an anti-air), and a hit on a downed opponent all earn extra credit.
 - **Movement:** closing the distance and then landing a hit rewards the approach. Standing around for five seconds without pressure is gently discouraged.
+- **Role** says how the bot plays, which decides what its results are worth. **Auto** works it out from how the bot was recorded: mostly close range is *rushdown*, lots of projectiles and distance is a *zoner*, lots of throws is a *grappler*. Set it yourself if the guess is wrong, since special grabs can't always be told apart. A zoner isn't paid for closing in or punished for waiting, and is rewarded for projectile hits and for holding its distance. A rushdown character is paid more for approaching, and a grappler for landing throws.
+- **Damage counts:** a whole combo is judged by the health it took, so a long combo is worth more than a single poke.
+- **Projectiles:** an attack that ends far away, or with a projectile still out, gets a few seconds to connect before it counts as a whiff.
 - **Variety %** is how often it tries something regardless of rating. Higher is less predictable.
 - **Aggressive** bots value landing hits more. **Careful** and **Defense** bots value not getting hit.
 - A bot's **Stats** list these plays, so you can see what it's picking up.

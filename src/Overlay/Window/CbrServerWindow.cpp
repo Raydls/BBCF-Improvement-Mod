@@ -75,6 +75,7 @@ namespace {
 			changed = true;
 		}
 		changed |= ImGui::SliderInt("Variety %", &profile.variety, 5, 50);
+		changed |= ImGui::Combo("Role", &profile.role, Role::comboItems);
 		ImGui::PopItemWidth();
 		ImGui::TextDisabled("Saved automatically");
 		if (ImGui::TreeNode("Stats")) {

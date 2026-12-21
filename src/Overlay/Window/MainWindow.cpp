@@ -148,7 +148,14 @@ namespace {
 				if (ImGui::SliderInt("Variety %", &cbr.variety[slot], 5, 50)) {
 					cbr.saveProfile(slot);
 				}
+				if (ImGui::Combo("Role", &cbr.role[slot], Role::comboItems)) {
+					cbr.saveProfile(slot);
+				}
 				ImGui::PopItemWidth();
+				if (ImGui::IsItemHovered()) {
+					ImGui::SetTooltip("How this bot plays, which decides what its results are worth.\nAuto works it out from how it was recorded.");
+				}
+				ImGui::TextDisabled("Playing as: %s (close %d%%, ranged %d%%)", Role::name(learner.effectiveRole()), learner.guess.closePercent, learner.guess.rangedPercent);
 				ImGui::Text("Hits %d / taken %d", learner.wins, learner.losses);
 				ImGui::Text("Moves rated: %d, in situations: %d", static_cast<int>(learner.scores.size() - learner.counts.size()), static_cast<int>(learner.counts.size()));
 				if (ImGui::Button("Reset learning")) { ImGui::OpenPopup("confirm_reset"); }

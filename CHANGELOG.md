@@ -4,6 +4,8 @@
 
 ### Added
 - Self-learning rates moves per situation (distance, what the opponent is doing, air or ground) as well as overall.
+- Self-learning knows what kind of character it is playing: Role (Auto, Balanced, Rushdown, Zoner, Grappler), worked out from the bot's recordings or set by hand. A zoner is rewarded for projectile hits and for holding its distance instead of closing in, and a grappler for throws.
+- Self-learning judges a whole combo by the health it took, and a hit taken by the health it cost.
 - Self-learning rewards defense: blocking an attack without being hit afterwards, and blames what was chosen once an attack got through.
 - Self-learning rewards punishing after the opponent's attack ends, anti-airs, hits on a downed opponent and approaches that lead to a hit, and gently discourages standing around.
 - A bot's Stats list punishes, anti-airs, attacks survived, approaches and wake-up hits.
@@ -22,6 +24,7 @@
 - Docs: Versus needs two controllers, because the game's CPU interferes with a bot on a side that has none.
 
 ### Fixed
+- Self-learning counted a projectile still in flight as a whiff.
 - Styles counted an input with no direction as forward.
 - Saving a bot under a new name turned off its learning.
 - Replay ticks carried over to another bot.

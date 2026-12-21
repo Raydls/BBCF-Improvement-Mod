@@ -2012,6 +2012,7 @@ void CbrInterface::applyPersonality() {
 		bool shared = slot == 1 && learn[0] && botFile[0] == botFile[1];
 		learner.enabled = offline && learn[slot] && !shared && learner.path == botFile[slot];
 		learner.variety = variety[slot];
+		learner.role = role[slot];
 		learner.readOnly = shared;
 
 		// Save now and then during long sessions, and when the match ends
@@ -2067,6 +2068,7 @@ void CbrInterface::unloadBot(int slot) {
 	styleStrength[slot] = 100;
 	learn[slot] = 0;
 	variety[slot] = 10;
+	role[slot] = 0;
 	personality[slot] = 0;
 	profilePending[slot] = false;
 	paletteChanged[slot] = false;
@@ -2142,6 +2144,7 @@ void CbrInterface::saveProfile(int slot) {
 	profile.strength = styleStrength[slot];
 	profile.learn = learn[slot];
 	profile.variety = variety[slot];
+	profile.role = role[slot];
 	writeBotProfile(botFile[slot], profile);
 }
 
@@ -2161,6 +2164,7 @@ BotProfile readBotProfile(const std::string& botPath) {
 		else if (key == "strength") { profile.strength = std::atoi(value.c_str()); }
 		else if (key == "learn") { profile.learn = std::atoi(value.c_str()); }
 		else if (key == "variety") { profile.variety = std::atoi(value.c_str()); }
+		else if (key == "role") { profile.role = std::atoi(value.c_str()); }
 	}
 	return profile;
 }
@@ -2176,6 +2180,7 @@ void writeBotProfile(const std::string& botPath, const BotProfile& profile) {
 	out << "strength\t" << profile.strength << "\n";
 	out << "learn\t" << profile.learn << "\n";
 	out << "variety\t" << profile.variety << "\n";
+	out << "role\t" << profile.role << "\n";
 }
 
 void CbrInterface::profileChanged(const std::string& path) {
@@ -2256,6 +2261,7 @@ void CbrInterface::applyProfiles() {
 		styleStrength[slot] = 100;
 		learn[slot] = 0;
 		variety[slot] = 10;
+		role[slot] = 0;
 		personality[slot] = 0;
 		// Another character was picked for this side
 		if (botCharacter[slot] != player.GetData()->char_abbr) {
@@ -2277,7 +2283,10 @@ void CbrInterface::applyProfiles() {
 		styleStrength[slot] = profile.strength;
 		learn[slot] = profile.learn;
 		variety[slot] = profile.variety;
+		role[slot] = profile.role;
 		getCbrData(slot)->learner.load(botFile[slot]);
+		// What kind of character this is, from how the bot was recorded
+		getCbrData(slot)->learner.guess = guessRole(*getCbrData(slot)->getReplayFiles());
 		if (g_interfaces.pPaletteManager) {
 			auto character = static_cast<CharIndex>(player.GetData()->charIndex);
 			int index = botPalette[slot].empty() ? -1

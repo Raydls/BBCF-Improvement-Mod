@@ -24,6 +24,8 @@ struct BotStats {
 	// Plays worth noting: hits after the opponent's attack ended, hits on an airborne or downed
 	// opponent, attacks survived by blocking, hits that followed a successful approach, and idling
 	int punishes = 0, antiAirs = 0, defended = 0, approaches = 0, okizeme = 0, stalls = 0;
+	// Projectile hits, throws landed, distance held (zoners), and combos worth a third of the health bar
+	int shots = 0, throws = 0, spaced = 0, bigCombos = 0;
 
 	void addRound(bool learning, bool won, int style = 0) {
 		if (style >= 0 && style < 8) { (won ? styleWon[style] : styleLost[style])++; }
@@ -51,6 +53,10 @@ struct BotStats {
 			int attacks = r.blocks + r.taken;
 			out.push_back("  Blocks " + std::to_string(r.blocks) + " (" + std::to_string(attacks ? r.blocks * 100 / attacks : 0) + "% of attacks)");
 			out.push_back("  Whiffs " + std::to_string(r.whiffs));
+		}
+		if (shots + throws + spaced + bigCombos > 0) {
+			out.push_back("  Projectile hits " + std::to_string(shots) + ", throws " + std::to_string(throws));
+			out.push_back("  Distance held " + std::to_string(spaced) + ", big combos " + std::to_string(bigCombos));
 		}
 		if (punishes + antiAirs + defended + approaches + okizeme > 0) {
 			out.push_back("Plays");
@@ -99,6 +105,9 @@ struct BotStats {
 			if (token == "plays") {
 				in >> punishes >> antiAirs >> defended >> approaches >> okizeme >> stalls;
 				if (!in) { punishes = antiAirs = defended = approaches = okizeme = stalls = 0; }
+				// Newer files carry four more
+				in >> shots >> throws >> spaced >> bigCombos;
+				if (!in) { shots = throws = spaced = bigCombos = 0; }
 			}
 		}
 	}
@@ -113,9 +122,57 @@ struct BotStats {
 		out << "styles";
 		for (int s = 0; s < 8; ++s) { out << ' ' << styleWon[s] << ' ' << styleLost[s]; }
 		out << '\n';
-		out << "plays " << punishes << ' ' << antiAirs << ' ' << defended << ' ' << approaches << ' ' << okizeme << ' ' << stalls << '\n';
+		out << "plays " << punishes << ' ' << antiAirs << ' ' << defended << ' ' << approaches << ' ' << okizeme << ' ' << stalls << ' '
+			<< shots << ' ' << throws << ' ' << spaced << ' ' << bigCombos << '\n';
 	}
 };
+
+// How a bot plays decides what its results are worth: a zoner doesn't want to close the distance,
+// a rushdown character does. Auto works it out from the bot's own recordings.
+namespace Role {
+	enum { Auto = 0, Balanced, Rushdown, Zoner, Grappler };
+	const char* const comboItems = "Auto\0Balanced\0Rushdown\0Zoner\0Grappler\0";
+	inline const char* name(int role) {
+		static const char* const names[] = { "Auto", "Balanced", "Rushdown", "Zoner", "Grappler" };
+		return role >= 0 && role <= Grappler ? names[role] : "Balanced";
+	}
+}
+
+struct RoleGuess {
+	int role = Role::Balanced;
+	int closePercent = 0, rangedPercent = 0, throwPercent = 0;
+};
+
+inline bool nameHas(const std::string& text, const char* part) { return text.find(part) != std::string::npos; }
+
+inline RoleGuess guessRole(std::vector<CbrReplayFile>& replays) {
+	long frames = 0, closeFrames = 0, attacks = 0, ranged = 0, throwsSeen = 0;
+	for (auto& replay : replays) {
+		for (int i = 0; i < replay.getCaseBaseLength(); ++i) {
+			CbrCase* c = replay.getCase(i);
+			Metadata* m = c->getMetadata();
+			int length = c->getEndIndex() - c->getStartingIndex() + 1;
+			int gap = std::abs(m->getPosX()[0] - m->getPosX()[1]);
+			frames += length;
+			if (gap < 150000) { closeFrames += length; }
+			if (!m->getAttack()[0]) { continue; }
+			++attacks;
+			std::string action = m->getCurrentAction()[0];
+			if (nameHas(action, "Throw")) { ++throwsSeen; }
+			// A projectile out, a shot, or an attack thrown from far away
+			if (!m->getHelpers()[0].empty() || nameHas(action, "Shot") || gap >= 320000) { ++ranged; }
+		}
+	}
+	RoleGuess guess;
+	if (frames == 0 || attacks == 0) { return guess; }
+	guess.closePercent = static_cast<int>(closeFrames * 100 / frames);
+	guess.rangedPercent = static_cast<int>(ranged * 100 / attacks);
+	guess.throwPercent = static_cast<int>(throwsSeen * 100 / attacks);
+	if (guess.rangedPercent >= 30 && guess.closePercent < 50) { guess.role = Role::Zoner; }
+	else if (guess.throwPercent >= 15) { guess.role = Role::Grappler; }
+	else if (guess.closePercent >= 60 && guess.rangedPercent < 15) { guess.role = Role::Rushdown; }
+	return guess;
+}
 
 struct Learner {
 	// A decision the bot made, kept so a result can be credited to it
@@ -123,6 +180,8 @@ struct Learner {
 
 	BotStats stats;
 	bool readOnly = false; // the other side owns this bot's files
+	int role = Role::Auto; // the setting, and what Auto decided from the recordings
+	RoleGuess guess;
 	// Ratings from -1 (bad) to 1 (good). A move has a general rating, and one for each situation it was used in.
 	std::unordered_map<unsigned long long, float> scores;
 	std::unordered_map<unsigned long long, int> counts; // how often each situation rating was updated
@@ -143,7 +202,13 @@ struct Learner {
 	long blockedAt = 0;       // a block waiting to be judged
 	long approachFrame = 0;   // when the bot last closed the distance
 	long lastEvent = 0;       // last hit, block or whiff, to notice idling
+	long pendingWhiff = 0;    // an attack that ended far away or with a projectile out, still being judged
+	long farSince = 0;        // how long the bot has held its distance
+	long comboStart = 0, takenStart = 0;
+	int comboOppHp = 0, takenSelfHp = 0, lastOppHp = 10000, lastSelfHp = 10000;
 	int lastBand = 0;
+
+	int effectiveRole() const { return role == Role::Auto ? guess.role : role; }
 
 	// Identifies a move by its content, so deleting other replays keeps the ratings
 	static unsigned long long key(CbrReplayFile& replay, int caseIndex) {
@@ -164,7 +229,7 @@ struct Learner {
 	void roll() { exploring = std::rand() % 100 < (variety < 5 ? 5 : variety); }
 
 	// Extra cost for a candidate: none for proven moves, most for failed ones. The rating for the
-	// situation we're in counts once it has a few results behind it.
+	// situation we're in counts for more the more results it has behind it.
 	float cost(CbrReplayFile& replay, int caseIndex) {
 		if (!enabled || exploring) { return 0; }
 		unsigned long long k = key(replay, caseIndex);
@@ -173,8 +238,9 @@ struct Learner {
 		unsigned long long sk = situational(k, situation);
 		auto here = scores.find(sk);
 		auto seen = counts.find(sk);
-		if (here != scores.end() && seen != counts.end() && seen->second >= 3) {
-			score = general == scores.end() ? here->second : 0.3f * score + 0.7f * here->second;
+		if (here != scores.end() && seen != counts.end()) {
+			float weight = seen->second / (seen->second + 3.0f);
+			score = general == scores.end() ? here->second : (1 - weight) * score + weight * here->second;
 		}
 		return 0.15f * (1 - score);
 	}
@@ -183,7 +249,7 @@ struct Learner {
 		recent.clear();
 		lastKey = 0;
 		wasOppHit = wasHit = wasOppBlock = wasBlock = wasAttacking = touched = wasOppAttacking = false;
-		defenseFrom = oppAttackEnded = blockedAt = approachFrame = 0;
+		defenseFrom = oppAttackEnded = blockedAt = approachFrame = pendingWhiff = farSince = comboStart = takenStart = 0;
 		lastEvent = frame;
 	}
 
@@ -203,6 +269,12 @@ struct Learner {
 	}
 	void reward(float amount) { rewardSince(amount, 0, 60); }
 
+	// What a whole combo was worth, by the health it took. About 1500 is an ordinary hit or two.
+	static float damageBonus(int damage) {
+		float v = (damage - 1500) / 4000.0f;
+		return v < -0.2f ? -0.2f : (v > 0.6f ? 0.6f : v);
+	}
+
 	// Call once per frame. aggression above 1 values landing hits, below 1 values safety.
 	void step(Metadata* now, float aggression, CbrReplayFile* replay, int caseIndex) {
 		++frame;
@@ -210,11 +282,16 @@ struct Learner {
 		bool oppBlock = now->getBlocking()[1], block = now->getBlocking()[0];
 		bool attacking = now->getAttack()[0], oppAttacking = now->getAttack()[1];
 		bool oppAir = now->getAir()[1], selfAir = now->getAir()[0], oppDown = now->getWakeup()[1];
+		bool shotOut = !now->getHelpers()[0].empty();
+		std::string action = now->getCurrentAction()[0];
+		int myRole = effectiveRole();
+		int oppHp = now->healthMeter[1], selfHp = now->healthMeter[0];
 
 		// The situation: how far apart, what the opponent is doing, and whether we're airborne
 		int gap = std::abs(now->getPosX()[0] - now->getPosX()[1]);
 		int band = gap < 150000 ? 0 : (gap < 320000 ? 1 : 2);
-		situation = band + 3 * (oppDown ? 3 : oppAir ? 2 : oppAttacking ? 1 : 0) + 12 * (selfAir ? 1 : 0);
+		int opponentState = oppDown ? 3 : oppAir ? 2 : oppAttacking ? 1 : oppBlock ? 4 : 0;
+		situation = band + 3 * opponentState + 15 * (selfAir ? 1 : 0);
 
 		if (enabled && replay && caseIndex >= 0 && caseIndex < replay->getCaseBaseLength()) {
 			unsigned long long k = key(*replay, caseIndex);
@@ -239,27 +316,50 @@ struct Learner {
 			++record.hits;
 			lastEvent = frame;
 			dirty = true;
+			comboStart = frame;
+			comboOppHp = lastOppHp;
 			bool punish = oppAttackEnded > 0 && frame - oppAttackEnded <= 45;
 			bool approach = approachFrame > 0 && frame - approachFrame <= 90;
+			bool shot = shotOut || nameHas(action, "Shot");
+			bool thrown = nameHas(action, "Throw");
 			if (punish) { ++stats.punishes; }
 			if (oppAir) { ++stats.antiAirs; }
 			if (oppDown) { ++stats.okizeme; }
 			if (approach) { ++stats.approaches; }
+			if (shot) { ++stats.shots; }
+			if (thrown) { ++stats.throws; }
 			if (enabled) {
 				++wins;
 				reward(clamp(aggression));
 				if (punish) { rewardSince(0.4f, 0); }
 				if (oppAir) { rewardSince(0.4f, 0); }
 				if (oppDown) { rewardSince(0.3f, 0); }
-				if (approach) { rewardSince(0.35f, approachFrame - 30, 120); } // the movement that got in
+				// A zoner doesn't want to close in, so only the others are paid for approaching
+				if (approach && myRole != Role::Zoner) {
+					rewardSince((myRole == Role::Rushdown ? 0.45f : 0.35f), approachFrame - 30, 120);
+				}
+				if (shot && myRole == Role::Zoner) { rewardSince(0.3f, 0); }
+				if (thrown && myRole == Role::Grappler) { rewardSince(0.3f, 0, 90); }
 			}
 			if (approach) { approachFrame = 0; }
+		}
+		// The opponent is free again, so the combo is over: its damage says how good it was
+		if (!oppHit && wasOppHit && comboStart > 0) {
+			int damage = comboOppHp - oppHp;
+			if (damage > 0) {
+				if (damage >= 3500) { ++stats.bigCombos; }
+				if (enabled) { rewardSince(damageBonus(damage), comboStart - 30, 240); }
+				dirty = true;
+			}
+			comboStart = 0;
 		}
 		if (hit && !wasHit) {
 			++record.taken;
 			lastEvent = frame;
 			dirty = true;
 			blockedAt = 0; // an attack that gets through isn't a defense
+			takenStart = frame;
+			takenSelfHp = lastSelfHp;
 			if (enabled) {
 				++losses;
 				reward(clamp(-1 / aggression));
@@ -267,6 +367,11 @@ struct Learner {
 				if (defenseFrom > 0 && frame - defenseFrom <= 40) { rewardSince(-0.3f, defenseFrom); }
 			}
 			approachFrame = 0;
+		}
+		if (!hit && wasHit && takenStart > 0) {
+			int damage = takenSelfHp - selfHp;
+			if (damage > 1500 && enabled) { rewardSince(-damageBonus(damage), takenStart - 30, 240); }
+			takenStart = 0;
 		}
 		if (oppBlock && !wasOppBlock) { lastEvent = frame; if (enabled) { reward(0.2f * aggression); } }
 		if (block && !wasBlock) {
@@ -282,14 +387,42 @@ struct Learner {
 			if (enabled) { rewardSince(0.3f, defenseFrom > 0 && blockedAt - defenseFrom <= 90 ? defenseFrom : blockedAt - 20, 90); }
 			blockedAt = 0;
 		}
+		// An attack that ended without touching. From far away, or with a projectile still out,
+		// it may yet connect, so it gets a few seconds before it counts as a whiff.
 		if (!attacking && wasAttacking && !touched) {
-			++record.whiffs;
-			lastEvent = frame;
-			dirty = true;
-			if (enabled) { reward(-0.3f); }
+			if (shotOut || gap >= 320000) { pendingWhiff = frame; }
+			else {
+				++record.whiffs;
+				lastEvent = frame;
+				dirty = true;
+				if (enabled) { reward(-0.3f); }
+			}
 		}
-		// Five seconds of nothing while not under pressure
-		if (frame - lastEvent > 300 && !oppAttacking && band >= 1 && now->getNeutral()[0]) {
+		if (pendingWhiff > 0) {
+			if (oppHit || oppBlock) { pendingWhiff = 0; }
+			else if (frame - pendingWhiff > 90 && !shotOut) {
+				++record.whiffs;
+				lastEvent = frame;
+				dirty = true;
+				if (enabled) { reward(-0.3f); }
+				pendingWhiff = 0;
+			}
+		}
+		// Staying out of reach without being hit is what a zoner is after
+		if (band == 2 && !hit && !oppHit) {
+			if (farSince == 0) { farSince = frame; }
+			else if (frame - farSince > 150) {
+				if (myRole == Role::Zoner) {
+					++stats.spaced;
+					dirty = true;
+					if (enabled) { rewardSince(0.1f, farSince, 150); }
+				}
+				farSince = frame;
+			}
+		}
+		else { farSince = 0; }
+		// Five seconds of nothing while not under pressure. A zoner is allowed to wait.
+		if (myRole != Role::Zoner && frame - lastEvent > 300 && !oppAttacking && band >= 1 && now->getNeutral()[0]) {
 			++stats.stalls;
 			lastEvent = frame;
 			dirty = true;
@@ -298,6 +431,7 @@ struct Learner {
 
 		wasOppHit = oppHit; wasHit = hit; wasOppBlock = oppBlock; wasBlock = block;
 		wasAttacking = attacking; wasOppAttacking = oppAttacking;
+		lastOppHp = oppHp; lastSelfHp = selfHp;
 	}
 
 	static float clamp(float v) { return v > 1 ? 1 : (v < -1 ? -1 : v); }
