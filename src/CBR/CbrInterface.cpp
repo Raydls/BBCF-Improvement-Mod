@@ -17,7 +17,9 @@
 #include <Core/interfaces.h>
 #include <Game/gamestates.h>
 #include "StrictFilter.h"
+#include "ReplayStats.h"
 #include <algorithm>
+#include <cstring>
 
 
 #define DebugPrint false
@@ -1969,6 +1971,8 @@ void CbrInterface::loadAutoReplay() {
 		if (key == "auto1") { autoReplay[0] = value == "1"; }
 		else if (key == "auto2") { autoReplay[1] = value == "1"; }
 		else if (key == "strict") { StrictFilter::enabled() = value == "1"; }
+		else if (key == "cpuside" || key == "cpuhuman") { /* settings from removed experiments */ }
+		else if (key == "taunt") { botsTaunt = value == "1"; }
 		else if (key != "style1" && key != "style2") { rememberedBots[key] = value; }
 	}
 }
@@ -1980,6 +1984,7 @@ void CbrInterface::saveAutoReplay() {
 	out << "auto1\t" << (autoReplay[0] ? "1" : "0") << "\n";
 	out << "auto2\t" << (autoReplay[1] ? "1" : "0") << "\n";
 	out << "strict\t" << (StrictFilter::enabled() ? "1" : "0") << "\n";
+	out << "taunt\t" << (botsTaunt ? "1" : "0") << "\n";
 	for (const auto& bot : rememberedBots) {
 		out << bot.first << "\t" << bot.second << "\n";
 	}
@@ -1998,14 +2003,18 @@ void CbrInterface::applyPersonality() {
 	for (int slot = 0; slot < 2; ++slot) {
 		getCbrData(slot)->style = offline ? personality[slot] : 0;
 		getCbrData(slot)->guard = offline ? guard[slot] : 0;
+		getCbrData(slot)->noTaunts = !botsTaunt;
 		getCbrData(slot)->drive = offline ? drive[slot] : 0;
+		getCbrData(slot)->styleStrength = styleStrength[slot];
 
 		Learner& learner = getCbrData(slot)->learner;
 		// Two learners can't share one file, so P2 sits out if both sides use the same bot
 		bool shared = slot == 1 && learn[0] && botFile[0] == botFile[1];
 		learner.enabled = offline && learn[slot] && !shared && learner.path == botFile[slot];
 		learner.variety = variety[slot];
+		learner.role = role[slot];
 		learner.readOnly = shared;
+
 		// Save now and then during long sessions, and when the match ends
 		if (learner.dirty && (!offline || learner.frame - learner.lastSave > 900)) {
 			learner.save();
@@ -2036,6 +2045,95 @@ void CbrInterface::carryOver(int slot) {
 	profilePending[slot] = true;
 }
 
+std::string CbrInterface::botName(int slot) {
+	CbrData* data = getCbrData(slot);
+	if (botFile[slot].empty()) {
+		return data->getReplayCount() > 0 ? "(not saved yet)" : "(none)";
+	}
+	std::string name = data->getPlayerName();
+	return name.empty() ? "(no name)" : name;
+}
+
+void CbrInterface::unloadBot(int slot) {
+	// Stop it, keep what it has learned, then empty the slot
+	EndCbrActivities(slot);
+	getCbrData(slot)->learner.save();
+	setCbrData(CbrData(), slot);
+	getCbrData(slot)->resetCbr();
+	botFile[slot] = "";
+	botCharacter[slot] = "";
+	botPalette[slot] = "";
+	guard[slot] = 0;
+	drive[slot] = 50;
+	styleStrength[slot] = 100;
+	learn[slot] = 0;
+	variety[slot] = 10;
+	role[slot] = 0;
+	personality[slot] = 0;
+	profilePending[slot] = false;
+	paletteChanged[slot] = false;
+	// Otherwise the next match would load it again
+	autoReplay[slot] = false;
+	autoReplayApplied[slot] = false;
+	saveAutoReplay();
+}
+
+bool CbrInterface::renameBot(int slot, std::string newName) {
+	auto fail = [this](const std::string& why) {
+		std::lock_guard<std::mutex> lock(fileMutex);
+		fileMessages.push_back(why);
+		return false;
+	};
+	if (botFile[slot].empty()) { return fail("Save the bot first, then rename it."); }
+	for (char& c : newName) {
+		if (std::strchr("\\/:*?\"<>|", c)) { c = '_'; }
+	}
+	while (!newName.empty() && newName.back() == ' ') { newName.pop_back(); }
+	if (newName.empty()) { return fail("Type a name first."); }
+
+	CbrData* data = getCbrData(slot);
+	std::string oldPath = botFile[slot];
+	std::string newPath = makeFilenameCbr(newName, data->getCharName());
+	if (newPath == oldPath) { return true; }
+	try {
+		if (boost::filesystem::exists(newPath)) { return fail("A bot with that name already exists."); }
+		data->learner.save();
+
+		std::string oldName = data->getPlayerName();
+		data->setPlayerName(newName);
+		SaveCbrDataExperiment(*data);
+		if (!boost::filesystem::exists(newPath)) {
+			data->setPlayerName(oldName);
+			return fail("Could not rename the bot. The original was kept.");
+		}
+
+		// Everything that belongs to the bot follows it, and the old files go
+		for (const char* extension : { ".profile", ".learn", ".stats" }) {
+			std::string from = oldPath + extension;
+			if (boost::filesystem::exists(from)) { boost::filesystem::rename(from, newPath + extension); }
+		}
+		boost::system::error_code ec;
+		boost::filesystem::remove(oldPath, ec);
+		boost::filesystem::remove(oldPath + ".bak", ec);
+		boost::filesystem::remove(metaDataFilepathRename(oldPath), ec);
+
+		botFile[slot] = newPath;
+		data->learner.path = newPath;
+		loadAutoReplay();
+		for (auto& remembered : rememberedBots) {
+			if (remembered.second == oldPath) { remembered.second = newPath; }
+		}
+		saveAutoReplay();
+		windowReload = true;
+		std::lock_guard<std::mutex> lock(fileMutex);
+		fileMessages.push_back("Renamed to " + newName);
+		return true;
+	}
+	catch (const std::exception&) {
+		return fail("Renaming failed. Check that the bot's files can be changed.");
+	}
+}
+
 void CbrInterface::saveProfile(int slot) {
 	if (botFile[slot].empty()) { return; }
 	BotProfile profile;
@@ -2043,8 +2141,10 @@ void CbrInterface::saveProfile(int slot) {
 	profile.style = personality[slot];
 	profile.guard = guard[slot];
 	profile.drive = drive[slot];
+	profile.strength = styleStrength[slot];
 	profile.learn = learn[slot];
 	profile.variety = variety[slot];
+	profile.role = role[slot];
 	writeBotProfile(botFile[slot], profile);
 }
 
@@ -2061,8 +2161,10 @@ BotProfile readBotProfile(const std::string& botPath) {
 		else if (key == "style") { profile.style = std::atoi(value.c_str()); }
 		else if (key == "guard") { profile.guard = std::atoi(value.c_str()); }
 		else if (key == "drive") { profile.drive = std::atoi(value.c_str()); }
+		else if (key == "strength") { profile.strength = std::atoi(value.c_str()); }
 		else if (key == "learn") { profile.learn = std::atoi(value.c_str()); }
 		else if (key == "variety") { profile.variety = std::atoi(value.c_str()); }
+		else if (key == "role") { profile.role = std::atoi(value.c_str()); }
 	}
 	return profile;
 }
@@ -2075,30 +2177,15 @@ void writeBotProfile(const std::string& botPath, const BotProfile& profile) {
 	out << "style\t" << profile.style << "\n";
 	out << "guard\t" << profile.guard << "\n";
 	out << "drive\t" << profile.drive << "\n";
+	out << "strength\t" << profile.strength << "\n";
 	out << "learn\t" << profile.learn << "\n";
 	out << "variety\t" << profile.variety << "\n";
+	out << "role\t" << profile.role << "\n";
 }
 
 void CbrInterface::profileChanged(const std::string& path) {
 	for (int slot = 0; slot < 2; ++slot) {
 		if (botFile[slot] == path) { profilePending[slot] = true; }
-	}
-}
-
-namespace {
-	// Hits landed minus hits taken, per minute
-	float replayScore(CbrReplayFile& replay) {
-		auto* cases = replay.getCaseBase();
-		int score = 0, frames = 0;
-		for (size_t k = 0; k < cases->size(); ++k) {
-			frames = (*cases)[k].getEndIndex();
-			if (k == 0) { continue; }
-			auto now = (*cases)[k].getMetadata()->getHit();
-			auto before = (*cases)[k - 1].getMetadata()->getHit();
-			if (now[1] && !before[1]) { ++score; }
-			if (now[0] && !before[0]) { --score; }
-		}
-		return score * 3600.0f / (frames + 600);
 	}
 }
 
@@ -2120,11 +2207,16 @@ bool CbrInterface::mergeBestHalves(const std::string& first, const std::string& 
 		CbrData merged;
 		merged.setPlayerName(newName);
 		merged.setCharName(a.getCharName());
-		for (auto* source : { &a, &b }) {
-			auto* replays = source->getReplayFiles();
+		const std::string* paths[2] = { &first, &second };
+		CbrData* sources[2] = { &a, &b };
+		for (int n = 0; n < 2; ++n) {
+			auto* replays = sources[n]->getReplayFiles();
+			// Include what each bot has learned about its own moves
+			Learner learned;
+			learned.load(*paths[n]);
 			std::vector<std::pair<float, size_t>> ranked;
 			for (size_t i = 0; i < replays->size(); ++i) {
-				ranked.push_back({ -replayScore((*replays)[i]), i });
+				ranked.push_back({ -ReplayStats::of((*replays)[i], &learned).quality(), i });
 			}
 			std::sort(ranked.begin(), ranked.end());
 			// The better half, rounded up
@@ -2166,8 +2258,10 @@ void CbrInterface::applyProfiles() {
 		botPalette[slot] = "";
 		guard[slot] = 0;
 		drive[slot] = 50;
+		styleStrength[slot] = 100;
 		learn[slot] = 0;
 		variety[slot] = 10;
+		role[slot] = 0;
 		personality[slot] = 0;
 		// Another character was picked for this side
 		if (botCharacter[slot] != player.GetData()->char_abbr) {
@@ -2186,10 +2280,13 @@ void CbrInterface::applyProfiles() {
 		personality[slot] = profile.style;
 		guard[slot] = profile.guard;
 		drive[slot] = profile.drive;
+		styleStrength[slot] = profile.strength;
 		learn[slot] = profile.learn;
 		variety[slot] = profile.variety;
+		role[slot] = profile.role;
 		getCbrData(slot)->learner.load(botFile[slot]);
-
+		// What kind of character this is, from how the bot was recorded
+		getCbrData(slot)->learner.guess = guessRole(*getCbrData(slot)->getReplayFiles());
 		if (g_interfaces.pPaletteManager) {
 			auto character = static_cast<CharIndex>(player.GetData()->charIndex);
 			int index = botPalette[slot].empty() ? -1
@@ -2227,7 +2324,7 @@ void CbrInterface::trackResults() {
 			for (int slot = 0; slot < 2; ++slot) {
 				if (!botPlaying[slot]) { continue; }
 				Learner& learner = getCbrData(slot)->learner;
-				learner.stats.addRound(learner.enabled, slot == winner);
+				learner.stats.addRound(learner.enabled, slot == winner, getCbrData(slot)->lastStyle);
 				learner.dirty = true;
 				learner.save();
 			}

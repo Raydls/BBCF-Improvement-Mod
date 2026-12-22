@@ -19,8 +19,10 @@ struct BotProfile {
 	int style = 0;
 	int guard = 0;
 	int drive = 50;
+	int strength = 100;
 	int learn = 0;
 	int variety = 10;
+	int role = 0;
 };
 BotProfile readBotProfile(const std::string& botPath);
 void writeBotProfile(const std::string& botPath, const BotProfile& profile);
@@ -131,6 +133,7 @@ public:
 	bool autoReplayConfirmed[2] = { false, false };
 	std::map<std::string, std::string> rememberedBots; // slot + character -> file
 	bool autoReplayLoaded = false;
+	bool botsTaunt = false; // by default a bot never presses taunt, even if the recording did
 	int personality[2] = { 0, 0 };
 	void applyPersonality();
 	// Round and match results for the bot stats
@@ -142,8 +145,10 @@ public:
 	bool profilePending[2] = { false, false };
 	int guard[2] = { 0, 0 };
 	int drive[2] = { 50, 50 };
+	int styleStrength[2] = { 100, 100 };
 	int learn[2] = { 0, 0 };
 	int variety[2] = { 10, 10 };
+	int role[2] = { 0, 0 }; // how the bot plays, for self-learn. 0 works it out from the recordings.
 	std::string botPalette[2];
 	std::string botCharacter[2];
 	bool paletteChanged[2] = { false, false };
@@ -157,6 +162,10 @@ public:
 	void saveProfile(int slot);
 	// Takes ratings and stats along when a bot is saved
 	void carryOver(int slot);
+	// The bot in a slot: its name, taking it out, and renaming it
+	std::string botName(int slot);
+	void unloadBot(int slot);
+	bool renameBot(int slot, std::string newName);
 	void applyProfiles();
 	// Bots saved by auto record, waiting to be remembered
 	std::vector<std::pair<int, std::pair<std::string, std::string>>> pendingBots;

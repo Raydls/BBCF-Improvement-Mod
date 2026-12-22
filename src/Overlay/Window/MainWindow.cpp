@@ -1,5 +1,6 @@
 #include <set>
 #include "CBR/StrictFilter.h"
+#include "CBR/ReplayStats.h"
 #include "MainWindow.h"
 
 //#include "CBR/CharacterStorage.h"
@@ -38,10 +39,66 @@ MainWindow::MainWindow(const std::string& windowTitle, bool windowClosable, Wind
 }
 
 namespace {
+	// Who is in this slot, with a way to rename or remove it
+	void ShowSlotBot(int slot) {
+		auto& cbr = g_interfaces.cbrInterface;
+		static char renameBuffer[2][64] = { "", "" };
+		std::string name = cbr.botName(slot);
+		ImGui::PushID(300 + slot);
+		ImGui::Text("Bot: %s", name.c_str());
+		bool hasBot = !cbr.botFile[slot].empty() || cbr.getCbrData(slot)->getReplayCount() > 0;
+		if (hasBot) {
+			ImGui::SameLine();
+			if (ImGui::SmallButton("Rename")) {
+				strncpy_s(renameBuffer[slot], name.c_str()[0] == '(' ? "" : name.c_str(), _TRUNCATE);
+				ImGui::OpenPopup("rename_bot");
+			}
+			ImGui::SameLine();
+			if (ImGui::SmallButton("Unload")) { ImGui::OpenPopup("unload_bot"); }
+		}
+		if (ImGui::BeginPopup("rename_bot")) {
+			ImGui::PushItemWidth(150);
+			ImGui::InputText("New name", renameBuffer[slot], IM_ARRAYSIZE(renameBuffer[slot]));
+			ImGui::PopItemWidth();
+			if (ImGui::Button("Rename") && cbr.renameBot(slot, renameBuffer[slot])) {
+				ImGui::CloseCurrentPopup();
+			}
+			ImGui::EndPopup();
+		}
+		if (ImGui::BeginPopup("unload_bot")) {
+			ImGui::Text("Take this bot out of the slot?");
+			if (cbr.botFile[slot].empty()) { ImGui::TextDisabled("It isn't saved, so it will be lost."); }
+			if (ImGui::Button("Yes, unload")) {
+				cbr.unloadBot(slot);
+				ImGui::CloseCurrentPopup();
+			}
+			ImGui::EndPopup();
+		}
+		ImGui::PopID();
+	}
+
+	// Strength of the style, and which style is actually in use for Random and Auto
+	void ShowStyleExtras(int slot) {
+		auto& cbr = g_interfaces.cbrInterface;
+		if (cbr.personality[slot] == 0) { return; }
+		ImGui::PushID(400 + slot);
+		ImGui::PushItemWidth(110);
+		if (ImGui::SliderInt("Style strength", &cbr.styleStrength[slot], 0, 100)) { cbr.saveProfile(slot); }
+		ImGui::PopItemWidth();
+		if (ImGui::IsItemHovered()) {
+			ImGui::SetTooltip("How strongly the style counts. Lower is subtler.\nThe style also nudges Guard and Proactive: Defense guards more, Aggressive is more proactive.");
+		}
+		if (cbr.personality[slot] == Personality::Random || cbr.personality[slot] == Personality::Auto) {
+			ImGui::TextDisabled("Playing as: %s", Personality::styleName(cbr.getCbrData(slot)->lastStyle));
+		}
+		ImGui::PopID();
+	}
+
 	void ShowBotProfile(int slot) {
 		auto& cbr = g_interfaces.cbrInterface;
 		auto& player = slot == 0 ? g_interfaces.player1 : g_interfaces.player2;
 		if (player.IsCharDataNullPtr() || !g_interfaces.pPaletteManager) { return; }
+		ShowSlotBot(slot);
 		ImGui::PushID(100 + slot);
 		if (ImGui::TreeNode("Bot profile")) {
 			auto character = static_cast<CharIndex>(player.GetData()->charIndex);
@@ -91,9 +148,16 @@ namespace {
 				if (ImGui::SliderInt("Variety %", &cbr.variety[slot], 5, 50)) {
 					cbr.saveProfile(slot);
 				}
+				if (ImGui::Combo("Role", &cbr.role[slot], Role::comboItems)) {
+					cbr.saveProfile(slot);
+				}
 				ImGui::PopItemWidth();
+				if (ImGui::IsItemHovered()) {
+					ImGui::SetTooltip("How this bot plays, which decides what its results are worth.\nAuto works it out from how it was recorded.");
+				}
+				ImGui::TextDisabled("Playing as: %s (close %d%%, ranged %d%%)", Role::name(learner.effectiveRole()), learner.guess.closePercent, learner.guess.rangedPercent);
 				ImGui::Text("Hits %d / taken %d", learner.wins, learner.losses);
-				ImGui::Text("Moves rated: %d", static_cast<int>(learner.scores.size()));
+				ImGui::Text("Moves rated: %d, in situations: %d", static_cast<int>(learner.scores.size() - learner.counts.size()), static_cast<int>(learner.counts.size()));
 				if (ImGui::Button("Reset learning")) { ImGui::OpenPopup("confirm_reset"); }
 				if (ImGui::BeginPopup("confirm_reset")) {
 					if (ImGui::Button("Yes, forget it")) {
@@ -140,6 +204,9 @@ namespace {
 			auto* files = cbr.getCbrData(slot)->getReplayFiles();
 			const int count = static_cast<int>(files->size());
 			std::vector<int> weak;
+			std::vector<int> broken;
+			int best = -1;
+			float bestQuality = -2;
 
 			// A different bot or list: old ticks would point at the wrong replays
 			static std::string selectedBot[2];
@@ -153,21 +220,17 @@ namespace {
 			ImGui::BeginChild("list", ImVec2(0, 150), true);
 			for (int i = 0; i < count; ++i) {
 				auto& replay = (*files)[i];
-				auto* cases = replay.getCaseBase();
-				int landed = 0, taken = 0, frames = 0;
-				for (int k = 0; k < static_cast<int>(cases->size()); ++k) {
-					frames = (*cases)[k].getEndIndex();
-					if (k == 0) { continue; }
-					auto now = (*cases)[k].getMetadata()->getHit();
-					auto before = (*cases)[k - 1].getMetadata()->getHit();
-					if (now[1] && !before[1]) { ++landed; }
-					if (now[0] && !before[0]) { ++taken; }
-				}
-				if (taken > landed) { weak.push_back(i); }
+				ReplayStats stats = ReplayStats::of(replay, &cbr.getCbrData(slot)->learner);
+				if (stats.weak()) { weak.push_back(i); }
+				if (stats.quality() > bestQuality) { bestQuality = stats.quality(); best = i; }
 
-				char label[128];
-				snprintf(label, sizeof(label), "#%d vs %s  %ds  hit %d / got hit %d",
-					i + 1, replay.getCharNames()[1].c_str(), frames / 60, landed, taken);
+				std::string reason = stats.problem(cbr.getCbrData(slot)->getCharName());
+				if (!reason.empty()) { broken.push_back(i); }
+
+				char label[160];
+				snprintf(label, sizeof(label), "#%d %s vs %s  hit %d taken %d block %d whiff %d%s%s",
+					i + 1, stats.grade(), replay.getCharNames()[1].c_str(), stats.hits, stats.taken, stats.blocks, stats.whiffs,
+					reason.empty() ? "" : "  !", reason.c_str());
 				bool marked = selected[slot].count(i) != 0;
 				if (ImGui::Selectable(label, marked)) {
 					if (marked) { selected[slot].erase(i); }
@@ -178,6 +241,16 @@ namespace {
 
 			if (ImGui::Button("Select weak")) {
 				selected[slot] = std::set<int>(weak.begin(), weak.end());
+				// Always leave the bot something to play
+				if (static_cast<int>(weak.size()) == count) { selected[slot].erase(best); }
+			}
+			ImGui::SameLine();
+			if (ImGui::Button("Select broken")) {
+				selected[slot] = std::set<int>(broken.begin(), broken.end());
+				if (static_cast<int>(broken.size()) == count) { selected[slot].erase(best); }
+			}
+			if (ImGui::IsItemHovered()) {
+				ImGui::SetTooltip("Marked with !: wrong character, too short, mostly idle, a direction held for ages,\nor a long recording where nothing happened. Anything that landed hits is left alone.");
 			}
 			ImGui::SameLine();
 			if (ImGui::Button("Clear")) { selected[slot].clear(); }
@@ -198,7 +271,10 @@ namespace {
 				}
 				ImGui::EndPopup();
 			}
-			ImGui::TextDisabled("Press Save to keep the changes");
+			// Saves under the bot's own name, whatever is typed in Player Name
+			if (!cbr.botFile[slot].empty() && ImGui::Button("Save changes")) {
+				cbr.SaveCbrDataThreaded(*cbr.getCbrData(slot), true);
+			}
 			ImGui::TreePop();
 		}
 		ImGui::PopID();
@@ -670,6 +746,12 @@ void MainWindow::DrawCBRAiSection() const
 			g_interfaces.cbrInterface.saveAutoReplay();
 		}
 
+		if (ImGui::Checkbox("Bots may taunt", &g_interfaces.cbrInterface.botsTaunt)) {
+			g_interfaces.cbrInterface.saveAutoReplay();
+		}
+		if (ImGui::IsItemHovered()) {
+			ImGui::SetTooltip("Off by default: bots skip any taunt in their recordings, and new Strict recordings leave taunts out.");
+		}
 		if (ImGui::Checkbox("Strict Recording", &StrictFilter::enabled())) {
 			g_interfaces.cbrInterface.saveAutoReplay();
 		}
@@ -710,6 +792,7 @@ void MainWindow::DrawCBRAiSection() const
 		if (ImGui::IsItemHovered()) {
 			ImGui::SetTooltip("Offline only. Favors moves in the bot's data that fit this style.\nIt can't add moves the bot never recorded.");
 		}
+		ShowStyleExtras(0);
 		ShowBotProfile(0);
 		ShowReplayManager(0);
 		if (ImGui::Checkbox("Auto Replay##auto0", &g_interfaces.cbrInterface.autoReplay[0])) {
@@ -841,6 +924,7 @@ void MainWindow::DrawCBRAiSection() const
 		if (ImGui::IsItemHovered()) {
 			ImGui::SetTooltip("Offline only. Favors moves in the bot's data that fit this style.\nIt can't add moves the bot never recorded.");
 		}
+		ShowStyleExtras(1);
 		ShowBotProfile(1);
 		ShowReplayManager(1);
 		if (ImGui::Checkbox("Auto Replay##auto1", &g_interfaces.cbrInterface.autoReplay[1])) {

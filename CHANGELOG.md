@@ -1,10 +1,35 @@
 # Changelog
 
-## v1.400
+## v1.500
+
+### Added
+- Self-learning rates moves per situation (distance, what the opponent is doing, air or ground) as well as overall.
+- Self-learning knows what kind of character it is playing: Role (Auto, Balanced, Rushdown, Zoner, Grappler), worked out from the bot's recordings or set by hand. A zoner is rewarded for projectile hits and for holding its distance instead of closing in, and a grappler for throws.
+- Self-learning judges a whole combo by the health it took, and a hit taken by the health it cost.
+- Self-learning rewards defense: blocking an attack without being hit afterwards, and blames what was chosen once an attack got through.
+- Self-learning rewards punishing after the opponent's attack ends, anti-airs, hits on a downed opponent and approaches that lead to a hit, and gently discourages standing around.
+- A bot's Stats list punishes, anti-airs, attacks survived, approaches and wake-up hits.
+- Rename and Unload for the bot in each slot, with its name shown.
+- Style strength, and Playing as for Random and Auto.
+- Rounds won and lost by style in a bot's Stats.
+- Replays are graded good, okay or weak from hits, hits taken, blocks, whiffs and self-learn ratings. Select weak and Merge use the same grade.
+- Select broken in Manage replays ticks mistakes such as idle or wrong-character recordings, and leaves odd but successful ones alone.
+- Save changes button in Manage replays.
+- Bots no longer taunt, even if a recording did. Turn on Bots may taunt to allow it.
+
+### Changed
+- A style now nudges Guard % and Proactive %: Defense and Counter guard more, Aggressive is more proactive.
+- Auto only switches style once the health lead has clearly changed.
+- A block no longer counts against the move that was playing.
+- Docs: Versus needs two controllers, because the game's CPU interferes with a bot on a side that has none.
 
 ### Fixed
+- Self-learning counted a projectile still in flight as a whiff.
+- Styles counted an input with no direction as forward.
 - Saving a bot under a new name turned off its learning.
-- Replay ticks carried over to another bot, which could delete the wrong ones.
+- Replay ticks carried over to another bot.
+
+## v1.400
 ### Added
 - Bot stats: round and match win rate, hits, blocks and whiffs, compared with Self-learn on and off.
 - Self-learn: a bot rates its own moves from how they turn out and favors what works. Each bot learns separately and can be reset.
